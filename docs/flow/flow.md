@@ -6,7 +6,6 @@
 
 ## 1. 개요
 
----
 > 게시글 작성, 게시글 좋아요, 팔로우가 발생하면 알림이 생성됩니다.
 >
 > 알림은 기본 서버(`server-social`)에서 바로 만들지 않고, 이벤트를 Kafka로 전달한 뒤 **알림 생성 서버(`server-consumer`)** 에서 처리합니다.
@@ -40,7 +39,6 @@
 
 ## 2. Kafka 선택 이유
 
----
 > 메시지 큐를 도입한 배경과 도입 전후 성능 비교는 [Message Queue 도입 : 알림 데이터 보호](/docs/issues/issue4-0.md)에 정리했습니다.
 >
 > 여기서는 현재 알림 흐름이 **Kafka의 어떤 특성에 기대고 있는지** 정리합니다.
@@ -62,7 +60,6 @@
 
 ## 3. 전체 흐름
 
----
 > 게시글 작성(`write-post`) 기준의 흐름입니다. (게시글 저장 → 아웃박스 저장 → Kafka Producer → Kafka Broker → Kafka Consumer)
 
 <br>
@@ -121,7 +118,6 @@ sequenceDiagram
 
 ## 4. 트랜잭셔널 아웃박스 패턴
 
----
 ### ✏️ 이중 쓰기(Dual Write) 문제
 
 <aside>
@@ -230,7 +226,6 @@ public class OutboxEventRecorder {
 
 ## 5. Outbox Relay
 
----
 > 아웃박스에 저장된 이벤트를 Kafka로 옮기는 역할입니다. 두 가지 경로로 발행합니다.
 
 | 경로 | 트리거 | 역할 |
@@ -371,7 +366,6 @@ LIMIT 5000
 
 ## 6. 파티션 키 선택 기준
 
----
 > 파티션 키는 메시지가 어느 파티션으로 갈지 결정합니다. 다음 세 가지를 기준으로 선택했습니다.
 
 <aside>
@@ -397,7 +391,6 @@ LIMIT 5000
 
 ## 7. Consumer 멱등 처리
 
----
 ### ✏️ 멱등 처리가 필요한 이유
 
 > 아웃박스 패턴은 **"적어도 한 번(at-least-once)"** 발행을 보장할 뿐, **"정확히 한 번"** 을 보장하지 않습니다.
@@ -600,7 +593,6 @@ private void handle(WritePostFanoutEvent event) {
 
 ## 8. Redis 활용
 
----
 > Consumer의 멱등 처리에서 Redis를 **처리 완료 마크**와 **처리 중 락** 두 가지 용도로 사용합니다.
 
 | 용도 | 키 | 명령 | TTL |
@@ -664,7 +656,6 @@ end
 
 ## 9. 알림 전송은 트랜잭션 밖에서
 
----
 > 외부 시스템 호출(Kafka 전송, 알림 푸시)은 모두 **DB 트랜잭션이 커밋된 뒤**에 수행합니다.
 
 <br>
@@ -722,7 +713,6 @@ private void send(Notification notification, String actorNickname) {
 
 ## 10. DLQ (Dead Letter Queue)
 
----
 > 재시도해도 처리할 수 없는 메시지가 파티션을 계속 막지 않도록, 일정 횟수 실패한 메시지는 `{토픽}.DLT` 토픽으로 옮기고 다음 메시지를 처리합니다.
 
 <br>
@@ -801,7 +791,6 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 
 ## 11. 장애 시나리오
 
----
 **✅ Producer 측 (server-social)**
 
 | 상황 | 동작 | 결과 |
@@ -835,7 +824,6 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 
 ## 12. 설정값 근거
 
----
 **✅ Producer (server-social → `write-post`, `like-post`, `follow-member`)**
 
 | 설정 | 값 | 근거 |
@@ -917,7 +905,6 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 
 ## 13. 한계와 개선 방향
 
----
 ### ✏️ 알림 유니크 키에 `created_at`이 포함되어 DB 최종 방어가 동작하지 않음
 
 <aside>

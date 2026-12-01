@@ -13,7 +13,7 @@ CREATE TABLE notification (
 	type        VARCHAR(20) NOT NULL,
 	target_id   BIGINT      NOT NULL,
 	is_read     VARCHAR(1)  NOT NULL,
-	created_at  DATETIME(6) NOT NULL,
+	created_at  DATETIME    NOT NULL,
 
 	PRIMARY KEY (id, created_at),
     CONSTRAINT uk_notification_event_receiver UNIQUE (event_id, receiver_id, created_at),
