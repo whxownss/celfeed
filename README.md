@@ -1,12 +1,5 @@
 # CelFeed
 
-```bash
-docker compose up --build
-```
-```bash
-docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --build
-```
-
 <br>
 
 ## 1. 소개
@@ -26,22 +19,33 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 <br><br>
 
+**실행 방법**
+
+```bash
+docker compose up --build
+```
+```bash
+docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --build
+```
+
+<br>
+
 ## 2. 아키텍처
 
 ---
 **멀티 모듈**
 
-| 모듈명 | 설명 | 상세 설명 |
-| --- | :--- | :--- |
-| `server-social`| 기본 API 서버 (Producer) | 기본(회원, 게시글, 팔로우 등) SNS 기능 / 이벤트 발행 / `port:8080`|
-| `server-notification` | 알림 조회 API 서버 | 알림 조회 전용 / 생성 서버와 분리해서 부하 및 장애 차단 / `port:8081`|
+| 모듈명 | 설명 | 상세 설명                                              |
+| --- | :--- |:---------------------------------------------------|
+| `server-social`| 기본 API 서버 (Producer) | 기본(회원, 게시글, 팔로우 등) SNS 기능 / 이벤트 발행 / `port:8080`   |
+| `server-notification` | 알림 조회 API 서버 | 알림 조회 전용 / 생성 서버와 분리해서 부하 및 장애 차단 / `port:8081`    |
 | `server-consumer`| 알림 생성 서버 (Consumer) | `server-social`에서 발행한 이벤트(게시글 작성, 팔로우 등)를 받아 알림 생성 |
-| `server-batch`| 배치 서버 | 사용자에게 노출되지 않는 알림 데이터 아카이브 DB에 이관 |
-| `common-web` | 웹 계층 공통 처리 | 인터셉터 기반 로그인 체크, 전역 예외 처리, 공통 응답 포맷|
-| `common-event` | 이벤트 메시지 공통 정의 | 서버끼리 `Kafka`로 주고받는 이벤트 메시지와 토픽 정의|
-| `domain-social` | 기본 도메인 | 기본(회원, 게시글, 좋아요 등) DB의 엔티티와 리포지토리 정의 |
-| `domain-notification` | 알림 도메인 | 알림 DB의 엔티티와 리포지토리 정의|
-| `infra-sharding`| DB 샤딩 설정 | 샤딩 처리된 알림 DB를 위한 샤딩 관련 코드 |
+| `server-batch`| 배치 서버 | 사용자에게 노출되지 않는 알림 데이터를 아카이브 DB에 이관                  |
+| `common-web` | 웹 계층 공통 처리 | 인터셉터 기반 로그인 체크, 전역 예외 처리, 공통 응답 포맷 등               |
+| `common-event` | 이벤트 메시지 공통 정의 | 서버끼리 `Kafka`로 주고받는 이벤트 메시지와 토픽 정의                  |
+| `domain-social` | 기본 도메인 | 기본(회원, 게시글, 좋아요 등) DB의 엔티티와 리포지토리 정의               |
+| `domain-notification` | 알림 도메인 | 알림 DB의 엔티티와 리포지토리 정의                               |
+| `infra-sharding`| DB 샤딩 설정 | 샤딩 처리된 알림 DB를 위한 샤딩 관련 코드                          |
 
 <br>
 
@@ -56,42 +60,10 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 <br>
 
 **알림 발생 흐름**
-```mermaid
-flowchart LR
-    CLIENT["Client"]
-    
-    subgraph SERVER-SOCIAL["server-social"]
-        POST-CONTROLLER["PostController"]
-        POST-SERVICE["PostService"]
-        OUTBOX-RELAY["OutboxRelay"]
-    end
 
-    subgraph MySQL
-       DB-SOCIAL[("기본 DB<br>(회원, 게시글, 아웃박스 등)")]
-       DB-NOTIFICATION[("알림 DB")]
-    end
+<img width="750" height="250" alt="flow" src="docs/img/flow.png" />
 
-    KAFKA[/"Kafka"/]
-    
-    subgraph SERVER-CONSUMER["server-consumer"]
-        WRITE-POST-LISTENER["WritePostListener"]
-        NOTIFICATION-SENDER["NotificationSender"]
-    end
-    
-    
-    CLIENT -- "POST /posts" --> POST-CONTROLLER
-    POST-CONTROLLER --> POST-SERVICE
-    POST-SERVICE -- "① 게시글 저장,<br>아웃박스(PENDING) 저장" --> DB-SOCIAL
-    POST-CONTROLLER -- "② 201 CREATED" --> CLIENT
-    POST-SERVICE -. "③ AFTER_COMMIT 이벤트<br>(@Async)" .-> OUTBOX-RELAY
-    OUTBOX-RELAY -- "④ publish" --> KAFKA
-    OUTBOX-RELAY -- "⑤ 아웃박스 상태 변경<br>(PENDING → PUBLISHED)" --> DB-SOCIAL
-    WRITE-POST-LISTENER --> KAFKA
-    WRITE-POST-LISTENER --> DB-NOTIFICATION
-    WRITE-POST-LISTENER --> NOTIFICATION-SENDER
-
-    SERVER-SOCIAL ~~~ SERVER-CONSUMER
-```
+- [상세 설명](docs/flow/flow.md)
 
 <br>
 
