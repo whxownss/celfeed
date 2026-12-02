@@ -940,4 +940,4 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 
 <br><br>
 
-[뒤로가기](https://github.com/whxownss/celfeed)
+[뒤로가기](/README.md#2-아키텍처)

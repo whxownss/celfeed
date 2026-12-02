@@ -4,21 +4,21 @@
 
 ## 1. 소개
 
-**CelFeed**(Celeb + Feed)는 셀럽 전용 SNS를 가정해 개발한 백엔드 API 프로젝트입니다.
-
-셀럽이 `게시글을 작성`하면 팬들에게 알림이 전송되고, 팬이 `팔로우`하거나 `게시글에 좋아요`를 누르면 셀럽에게 알림이 전송됩니다.
-
-이처럼 알림 이벤트를 중심으로 알림 기능 구현에 중점을 두었습니다.
+> **CelFeed**(Celeb + Feed)는 셀럽 전용 SNS를 가정해 개발한 백엔드 API 프로젝트입니다.
+>
+> 셀럽이 `게시글을 작성`하면 팬들에게 알림이 전송되고, 팬이 `팔로우`하거나 `게시글에 좋아요`를 누르면 셀럽에게 알림이 전송됩니다.
+>
+> 이처럼 알림 이벤트를 중심으로 알림 기능 구현에 중점을 두었습니다.
 
 <br>
 
-**사용 기술** : `Java 21` / `Spring Boot 4.0.1` / `MySQL 8.4` / `Gradle 9.2.1`
+**✅ 사용 기술** : `Java 21` / `Spring Boot 4.0.1` / `MySQL 8.4` / `Gradle 9.2.1`
 
 <img width="600" height="325" alt="skills" src="docs/img/skills.png" />
 
 <br><br>
 
-**실행 방법**
+**✅ 실행 방법**
 
 ```bash
 docker compose up --build
@@ -31,7 +31,7 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 ## 2. 아키텍처
 
-**멀티 모듈**
+**✅ 멀티 모듈**
 
 | 모듈명 | 설명 | 상세 설명                                              |
 | --- | :--- |:---------------------------------------------------|
@@ -47,7 +47,7 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 <br>
 
-**전체 구조**
+**✅ 전체 구조**
 
 <img width="800" height="434" alt="architecture" src="docs/img/architecture.png" />
 
@@ -57,7 +57,7 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 <br>
 
-**알림 발생 흐름**
+**✅ 알림 발생 흐름**
 
 <img width="750" height="250" alt="flow" src="docs/img/flow.png" />
 
