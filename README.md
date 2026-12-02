@@ -67,7 +67,7 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 ## 3. ERD
 
-<img width="588" height="388" alt="erd" src="docs/img/erd.png" />
+<img width="648" height="356" alt="erd" src="docs/img/erd.png" />
 
 - [ERD 설계 및 근거](docs/erd/erd.md)
 
