@@ -384,4 +384,4 @@ LIMIT ? OFFSET ?;
 
 <br><br>
 
-[뒤로가기](https://github.com/whxownss/celfeed#3-erd)
+[뒤로가기](/READMME.md#3-erd)
