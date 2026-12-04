@@ -59,11 +59,11 @@ public class AsyncConfig {
 @Transactional
 public Long write(Long loginId, PostRequest postRequest) {
     ...
-    Post savedPost = postRepository.save(post);           // 게시글 저장
-    notificationService.sendWritePost(savedPost.getId()); // 알림 생성 요청
+    Post savedPost = postRepository.save(post);                       // 게시글 저장
+    eventPublisher.publishEvent(new WritePostEvent(savedPost.getId())); // 알림 생성 이벤트 발행
 }
 ```
-- 알림 생성을 호출하는 쪽의 코드 변화는 없습니다.
+- 알림 생성을 직접 호출하는 대신 이벤트를 발행합니다.
 
 <br>
 
@@ -79,7 +79,7 @@ public void sendNotification(WritePostEvent event) {
 - `@Async`를 적용하면 Spring의 AOP 프록시가 메서드 호출을 가로채고, 설정된 스레드 풀을 통해 호출 스레드와 분리된 별도의 스레드에서 작업을 수행합니다.
 - 알림 생성 작업에서는 저장된 게시글의 id를 전달받아, 해당 id로 게시글을 조회한 뒤 알림 생성에 필요한 데이터를 구성합니다.
 - 호출 스레드와 비동기 스레드는 서로 다른 트랜잭션 범위를 가지므로, 커밋 이전에 실행될 경우 게시글이 조회되지 않는 문제가 발생할 수 있습니다.
-- 이 문제는 `@TransactionalEventListener`를 사용하여 트랜잭션 커밋 이후에 이벤트를 처리하도록 함으로써 해결할 수 있습니다. (물론 이때는 알림 생성을 요청할 때 이벤트 발행 코드 필요합니다.)
+- 이 문제는 `@TransactionalEventListener`를 사용하여 트랜잭션 커밋 이후에 이벤트를 처리하도록 함으로써 해결할 수 있습니다.
 
 <br>
 
@@ -181,6 +181,7 @@ public void test() {
 <br>
 
 **✅ 성능 비교**
+
 |  | Sync | Async | 비교 |
 | :--- | ---: | ---: | ---: |
 | **TPS** | 2.0 | 73.8 | **+ 3,590%** |

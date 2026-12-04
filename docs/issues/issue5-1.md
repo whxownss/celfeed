@@ -5,7 +5,7 @@
 ## 1. 개요
 
 > [파티션을 적용하면서](/docs/issues/issue5-0.md) 알림 테이블의 PK를 **복합 키**(id, created_at)로 구성하게 되었습니다.
-> 
+>
 > 이에 맞게 엔티티도 수정했으나 `Identity generation isn't supported for composite ids`라는 메시지와 함께 예외가 발생했습니다.
 
 <br>
@@ -21,8 +21,8 @@
 @Entity
 @Getter
 @NoArgsConstructor(access = PROTECTED)
-public class Notification  {
-		
+public class Notification {
+
     @EmbeddedId
     private NotificationId id;
     ...
@@ -35,7 +35,7 @@ public class NotificationId implements Serializable {
 
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    
+
     private LocalDateTime createdAt;
     ...
 }
@@ -68,11 +68,11 @@ Caused by: org.hibernate.id.IdentifierGenerationException: Identity generation i
 @Entity
 @Getter
 @NoArgsConstructor(access = PROTECTED)
-public class Notification  {
-		
+public class Notification {
+
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    
+
     private LocalDateTime createdAt;
     ...
 }
@@ -83,13 +83,13 @@ public class Notification  {
 
 <br>
 
-**✅ IDENTITY** **전략을 포기하고** **복합 키 모두 매핑하는 방식**
+**✅ IDENTITY 전략을 포기하고 복합 키를 모두 매핑하는 방식**
 ```java
 @Entity
 @Getter
 @NoArgsConstructor(access = PROTECTED)
-public class Notification  {
-		
+public class Notification {
+
     @EmbeddedId
     private NotificationId id;
     ...
@@ -102,7 +102,7 @@ public class NotificationId implements Serializable {
 
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
-    
+
     private LocalDateTime createdAt;
     ...
 }

@@ -15,7 +15,6 @@
 ## 2. Offset-based Pagination
 
 > 기존에 사용 중인 오프셋 기반 페이징 방식을 살펴보겠습니다.
-> 
 
 <br>
 
@@ -26,15 +25,15 @@ int pageNumber = 0;
 
 while (true) {
     PageRequest pageRequest = PageRequest.of(pageNumber, BATCH_SIZE, Sort.by("id").ascending()); // [1]
-			  
+
     List<Long> followerIds = followRepository.findFollowerIdsByOffset(postWriter, pageRequest); // [2]
-		    
+
     if (followerIds.isEmpty()) break;
 
     // [3]
     writePostNotiKafkaTemplate.send(
             KafkaTopicConst.NOTI_BATCH,
-            new WritePostNotiMessage(followerIds, postWriter.getId(), postId, ...)
+            new WritePostMessage(followerIds, postWriter.getId(), postId, ...)
     );
 
     pageNumber++;
@@ -54,7 +53,7 @@ public interface FollowRepository extends JpaRepository<Follow, Long> {
     ...
     @Query("select f.fromMember.id from Follow f where f.toMember = :toMember")
     List<Long> findFollowerIdsByOffset(@Param("toMember") Member toMember,
-                                                          Pageable pageable);
+                                       Pageable pageable);
 }
 ```
 - `toMember`를 팔로우하는 회원들의 id 목록을 페이징하여 조회합니다.
@@ -66,15 +65,15 @@ public interface FollowRepository extends JpaRepository<Follow, Long> {
 **✅ SQL**
 ```sql
 select from_id
-from follow
-where to_id = 2
-order by id
-limit {offset}, {count};
+  from follow
+ where to_id = 2
+ order by id
+ limit {offset}, {count};
 ```
 - 실제 실행되는 쿼리입니다.
 - 문제점
     - 앞 페이지의 데이터를 전부 읽는 오프셋 페이징 특성상 offset 값이 클수록 **쿼리 속도가 느려지는 문제**가 있습니다.
-        
+
         ![issue4-1-1](/docs/img/issue4-1-1.png)
         - 맨 앞의 2명을 조회할 때는 `0.016s`가 걸렸습니다.
         - 반면, 100만 명 중 맨 뒤의 2명을 조회할 때는 `3.157s`가 걸렸습니다.
@@ -99,18 +98,18 @@ Long cursorId = null;
 
 while (true) {  
     List<FollowerDTO> followers = followQueryRepository.findFollowerIdsByCursor(postWriter, cursorId, BATCH_SIZE); // [1]
-    
+
     if (followers.isEmpty()) break;
-    
+
     List<Long> followerIds = followers.stream()
                                       .map(FollowerDTO::getFollowerId)
                                       .collect(Collectors.toList()); // [2]
-    
+
     writePostNotiKafkaTemplate.send(
             KafkaTopicConst.NOTI_BATCH,
-            new WritePostNotiMessage(followerIds, postWriter.getId(), postId, ...)
+            new WritePostMessage(followerIds, postWriter.getId(), postId, ...)
     );
-    
+
     cursorId = followers.getLast().getId(); // [3]
 }
 ```
@@ -148,7 +147,7 @@ public class FollowQueryRepository {
                 .limit(count)
                 .fetch();
     }
-    
+
     private BooleanExpression idGreaterThan(Long cursorId) {
         return cursorId != null ? follow.id.gt(cursorId) : null; // [2]
     }
@@ -163,33 +162,33 @@ public class FollowQueryRepository {
 **✅ SQL**
 ```sql
 select id, from_id
-from follow
-where to_id = 2
-    and id > {cursorId} -- 첫 번째 페이지에서는 생략
-order by id
-limit {count};
+  from follow
+ where to_id = 2
+   and id > {cursorId} -- 첫 번째 페이지에서는 생략
+ order by id
+ limit {count};
 ```
 
 - 인덱스 추가 전 실행 계획
-    
-    ![issue4-1-2](/docs/img/issue4-1-2.png)    
+
+    ![issue4-1-2](/docs/img/issue4-1-2.png)
     - **type 컬럼**의 `index_merge`는 여러 인덱스를 이용해 각각의 검색 결과를 만들어낸 후 그 결과를 병합해서 처리하는 방식으로, `range` 접근 방법보다 효율성이 떨어집니다.
     - **Extra 컬럼**
         - `Using intersect`는 각각의 인덱스를 사용할 수 있는 조건이 AND로 연결된 경우 각 처리 결과에서 교집합을 추출해낼 때 표시됩니다.
-        - `Using where`은 스토리지 엔진이 읽은 레코드를 MySQL 엔진에서 추가로 필터링한 경우에 표시됩니다.
+        - `Using where`는 스토리지 엔진이 읽은 레코드를 MySQL 엔진에서 추가로 필터링한 경우에 표시됩니다.
         - `Using filesort`는 order by를 처리할 때 인덱스를 사용하지 못해서 조회된 레코드를 정렬용 메모리 버퍼에 복사해 정렬을 수행하게 된다는 것을 의미합니다.
 - 인덱스 추가 후 실행 계획
-    
-    ![issue4-1-3](/docs/img/issue4-1-3.png)     
+
+    ![issue4-1-3](/docs/img/issue4-1-3.png)
     - `idx_toid_id(to_id, id)` 인덱스를 추가함으로써 **type 컬럼**이 인덱스 레인지 스캔을 의미하는 `range`로 변경되었습니다.
     - **Extra 컬럼**의 `Using index condition`은 인덱스를 스캔하는 단계에서 where 조건을 필터링할 때 표시됩니다.
 - 오프셋 페이징과 달리, 필요한 데이터만 읽기 때문에 맨 앞의 2명을 조회할 때와 100만 명 중 맨 뒤의 2명을 조회할 때 모두 `0.015s`로 짧은 시간이 걸렸습니다.
-    
+
     ![issue4-1-4](/docs/img/issue4-1-4.png)
-    
+
 <br>
 
-➡️ **커서 기반 페이징** 방식에서는 페이지 번호가 커져도 더이상 **쿼리 성능에 저하가 없고**, 조회 도중에 데이터가 삭제되어도 **데이터 누락이 발생하지 않습니다.**
+➡️ **커서 기반 페이징** 방식에서는 페이지 번호가 커져도 더 이상 **쿼리 성능에 저하가 없고**, 조회 도중에 데이터가 삭제되어도 **데이터 누락이 발생하지 않습니다.**
 
 <br>
 
@@ -203,16 +202,17 @@ limit {count};
 ```java
 public void testPaging() {
     List<Long> executionTimes = new ArrayList<>();
-    
+
     while (true) {
         long start = System.currentTimeMillis();
-        
+
         // 오프셋 페이징 or 커서 페이징 로직 ...
-        
+        // 조회 결과가 비어있으면 break;
+
         long end = System.currentTimeMillis();
         executionTimes.add(end - start);
     }
-    
+
     log.info("executionTimes={}", executionTimes);
 }
 ```
@@ -227,8 +227,8 @@ public void testPaging() {
 | 페이지 번호 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 수행 시간 (ms) | 203 | 417 | 669 | 853 | 1,153 | 1,430 | 1,911 | 2,308 | 2,650 | 3,100 |
-- 전체 응답 시간은 `17,560ms` 소요되었습니다.
-- 뒷 페이지로 갈수록 수행 시간이 점점 느려지는 것을 확인할 수 있습니다.
+- 전체 응답 시간은 `17,560ms` 소요되었습니다. (빈 결과를 확인하는 마지막 조회 포함)
+- 뒤 페이지로 갈수록 수행 시간이 점점 느려지는 것을 확인할 수 있습니다.
 
 <br>
 
@@ -239,7 +239,7 @@ public void testPaging() {
 | 페이지 번호 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 수행 시간 (ms) | 269 | 126 | 107 | 118 | 120 | 182 | 134 | 112 | 161 | 267 |
-- 오프셋 페이징보다 **약 10배 이상** 빠른 `1,620ms` 소요되었습니다.
+- 오프셋 페이징보다 **약 10배 이상** 빠른 `1,620ms` 소요되었습니다. (빈 결과를 확인하는 마지막 조회 포함)
 - 페이지마다 큰 차이 없이 비슷한 수행 시간이 걸리는 것을 확인할 수 있습니다.
 
 <br>

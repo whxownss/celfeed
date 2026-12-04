@@ -5,7 +5,7 @@
 ## 1. 개요
 
 > [알림 테이블에 파티션을 적용](/docs/issues/issue5-0.md)함으로써, 사용자에게 더 이상 노출되지 않는 (30일이 지난) 알림 데이터 삭제 성능을 향상시켰습니다.
-> 
+>
 > 하지만 새로운 요구사항으로 해당 데이터가 필요할 수도 있기 때문에, 단순 삭제보다는 아카이브 DB에 별도로 보관하는 방식이 더 적절합니다.
 
 <br>
@@ -16,7 +16,7 @@
 
 <br>
 
-**✅ application.yml**
+**✅ application.yaml**
 ```yaml
 spring:
   datasource-batch-meta: # [1]
@@ -34,7 +34,7 @@ spring:
     maximum-pool-size: 1
     minimum-idle: 1
 ```
-**[1]** 배치 실행 상태와 정보 등의 메타데이터를 저장하는 DB입니다. 해당 DB의 테이블은 Spring Batch에서 제공하는 `org.springframework.batch.core.schema-mysql.sql`를 통해 생성했습니다.
+**[1]** 배치 실행 상태와 정보 등의 메타데이터를 저장하는 DB입니다. 해당 DB의 테이블은 Spring Batch에서 제공하는 `org/springframework/batch/core/schema-mysql.sql`을 통해 생성했습니다.
 
 **[2]** 30일이 지난 알림 데이터를 저장할 아카이브 DB입니다.
 
@@ -98,9 +98,9 @@ public class BatchConfig extends JdbcDefaultBatchConfiguration { // [1]
     }
 }
 ```
-**[1]** Spring Batch 구성을 직접 설정하기 위해 `JdbcDefaultBatchConfiguration`를 상속받습니다.
+**[1]** Spring Batch 구성을 직접 설정하기 위해 `JdbcDefaultBatchConfiguration`을 상속받습니다.
 
-**[2]** 메타데이터 DB에 접근하는 `DataSource`와 해당 DB의 트랜잭션을 관리하는 `TransactionManager` 를 생성자 주입 방식으로 주입받습니다.
+**[2]** 메타데이터 DB에 접근하는 `DataSource`와 해당 DB의 트랜잭션을 관리하는 `TransactionManager`를 생성자 주입 방식으로 주입받습니다.
 
 **[3]** `JobRepository`를 생성할 때 호출될 메서드들로 생성자를 통해 주입받은 객체를 반환하도록 합니다.
 
@@ -160,7 +160,7 @@ public class DataMigrationJobConfig {
                     @Override
                     public void beforeStep(StepExecution stepExecution) {
                         UserHolder.setSharding(
-		                        ShardingTarget.NOTIFICATION, stepExecution.getId() % 2
+                                ShardingTarget.NOTIFICATION, stepExecution.getId() % 2
                         );
                     }
 
@@ -178,7 +178,7 @@ public class DataMigrationJobConfig {
     public static class Notification {
         private Long id;
         private Long receiverId;
-        private Long senderId;
+        private Long actorId;
         private String type;
         private Long targetId;
         private String isRead;
@@ -230,11 +230,11 @@ public class DataMigrationJobConfig {
     }
 
     @Bean
-    public SqlPagingQueryProviderFactoryBean queryProvider(@Qualifier("notification")DataSource dataSource) {
+    public SqlPagingQueryProviderFactoryBean queryProvider(@Qualifier("notification") DataSource dataSource) {
         SqlPagingQueryProviderFactoryBean provider = new SqlPagingQueryProviderFactoryBean();
 
         provider.setDataSource(dataSource);
-        provider.setSelectClause("select id, receiver_id, sender_id, type, target_id, is_read, created_at");
+        provider.setSelectClause("select id, receiver_id, actor_id, type, target_id, is_read, created_at");
         provider.setFromClause("from notification");
         provider.setWhereClause("created_at < :date"); // [2]
         provider.setSortKey("id");
@@ -249,8 +249,8 @@ public class DataMigrationJobConfig {
         return new JdbcBatchItemWriterBuilder<Notification>()
                 .dataSource(dataSource) // [3]
                 .sql(
-                        "insert into notification(id, receiver_id, sender_id, type, target_id, is_read, created_at) " +
-                                "values(:id, :receiverId, :senderId, :type, :targetId, :isRead, :createdAt)"
+                        "insert into notification(id, receiver_id, actor_id, type, target_id, is_read, created_at) " +
+                                "values(:id, :receiverId, :actorId, :type, :targetId, :isRead, :createdAt)"
                 )
                 .beanMapped()
                 .build();

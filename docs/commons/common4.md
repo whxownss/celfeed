@@ -5,7 +5,7 @@
 ## 1. 개요
 
 > 각 API가 정해진 규칙 없이 다양한 형태로 데이터를 응답할 경우, 클라이언트 개발 복잡도가 증가하고 API 변경 시 그 영향을 예측하기 어려워지는 등의 문제가 있습니다.
-> 
+>
 > 이러한 문제를 해결하기 위해 모든 API에 공통된 규칙을 적용했습니다.
 
 <br>
@@ -43,7 +43,7 @@ public class ApiResponse<T> extends BaseResponse { // [1]
     private T data;
 
     private ApiResponse(String message, T data) {
-        super(true, message); // **[3]**
+        super(true, message); // [3]
         this.data = data;
     }
 
@@ -118,14 +118,14 @@ public abstract class ResponseEntityUtils {
 
     public static ResponseEntity<ApiResponse<Void>> create(String message) {
         return ResponseEntity
-                    .status(HttpStatus.CREATED)
-                    .body(ApiResponse.of(message));
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.of(message));
     }
 
     public static <T> ResponseEntity<ApiResponse<T>> create(String message, T data) {
         return ResponseEntity
-                    .status(HttpStatus.CREATED)
-                    .body(ApiResponse.of(message, data));
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.of(message, data));
     }
 }
 ```
@@ -142,13 +142,13 @@ public abstract class ResponseEntityUtils {
 @RequiredArgsConstructor
 public class MemberController { // [1]
     private final MemberService memberService;
-    
+
     @GetMapping("/validation/email")
     public ResponseEntity<ApiResponse<Void>> validateEmail(@RequestParam String email) {
-        memberService.validateDuplicateNickname(email);
+        memberService.validateDuplicateEmail(email);
         return ResponseEntityUtils.ok("사용 가능한 이메일입니다."); // [2]
     }
-    
+
     @PostMapping
     public ResponseEntity<ApiResponse<Long>> createMember(@Valid @RequestBody MemberRequest memberRequest) {
         Long memberId = memberService.join(memberRequest);
