@@ -101,19 +101,23 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 > 아래 문서는 단계별 개선 **과정의 기록**입니다. 현재 최종 구조는 [알림 발생 흐름](docs/flow/flow.md)을 기준으로 합니다.
 
-| # | 개선 | 성과                                                                 |
-| :---: | --- |--------------------------------------------------------------------|
-| 1 | [JdbcTemplate : 벌크 INSERT 최적화](docs/issues/issue1.md) | 알림 저장 `219,420ms → 8,700ms` (**-96%**)                             |
-| 2 | [알림 생성 서버와 조회 서버의 분리 : 장애 전파 차단](docs/issues/issue2.md) | 알림 조회 응답 `약 14s → 약 60ms`                                          |
-| 3 | [Thread Pool 기반 알림 생성 비동기 처리 : 응답 시간 단축](docs/issues/issue3.md) | 게시글 작성 응답 `8,700ms → 160ms` (**-98%**)                             |
-| 4 | [Message Queue 도입 : 알림 데이터 보호](docs/issues/issue4-0.md) | 게시글 작성 부하 테스트 TPS `94.6 → 255.1` (**+170%**)                       |
-| | ↳ [[Querydsl] Cursor-based Pagination](docs/issues/issue4-1.md) |                                                                    |
-| 5 | [알림 테이블 파티셔닝 : 데이터 조회 및 삭제 쿼리 속도 향상](docs/issues/issue5-0.md) | 알림 조회 `3,047ms → 16ms` / 알림 삭제 `22,469ms → 46ms` (**-99%**) |
-| | ↳ [[JPA] 복합 키와 @GeneratedValue를 함께 사용할 수 없는 제약](docs/issues/issue5-1.md) |                                                                    |
-| | ↳ [[Spring Batch] 대량의 알림 데이터 이관](docs/issues/issue5-2.md) |                                                                    |
-| 6 | [알림 DB 샤딩 : 트래픽 분산](docs/issues/issue6-0.md) | 기본 DB QPS `363.73 → 145.68` (**-60%**)        |
-| | ↳ [[JPA] Snowflake ID 키 생성기 적용](docs/issues/issue6-1.md) |                                                                    |
-| | ↳ [[JPA] 샤딩 적용 과정에서 발생한 알림 엔티티의 연관관계 문제](docs/issues/issue6-2.md) |                                                                    |
+1. [JdbcTemplate : 벌크 INSERT 최적화](docs/issues/issue1.md)
+   - **[성과]** 팔로워 10만 명에 대한 알림 저장 `219,420ms → 8,700ms` (**-96%**)
+2. [알림 생성 서버와 조회 서버의 분리 : 장애 전파 차단](docs/issues/issue2.md)
+   - **[성과]** 알림 생성 부하 중 알림 조회 응답 `약 14s → 약 60ms`
+3. [Thread Pool 기반 알림 생성 비동기 처리 : 응답 시간 단축](docs/issues/issue3.md)
+   - **[성과]** 팔로워 10만 명 셀럽의 게시글 작성 응답 `8,700ms → 160ms` (**-98%**), 부하 테스트 TPS `2.0 → 73.8`
+4. [Message Queue 도입 : 알림 데이터 보호](docs/issues/issue4-0.md)
+   - **[성과]** 게시글 작성 부하 테스트 TPS `94.6 → 255.1` (**+170%**), 평균 응답 `1,058ms → 390ms` (**-63%**)
+   - **[추가]** [Cursor-based Pagination](docs/issues/issue4-1.md)
+5. [알림 테이블 파티셔닝 : 데이터 조회 및 삭제 쿼리 속도 향상](docs/issues/issue5-0.md)
+   - **[성과]** 500만 건 테이블에서 최근 30일 알림 조회 `3,047ms → 16ms`, 한 달치 알림 100만 건 삭제 `22,469ms → 46ms` (**-99%**)
+   - **[추가]** [복합 키와 @GeneratedValue를 함께 사용할 수 없는 제약](docs/issues/issue5-1.md)
+   - **[추가]** [대량의 알림 데이터 이관](docs/issues/issue5-2.md)
+6. [알림 DB 샤딩 : 트래픽 분산](docs/issues/issue6-0.md)
+   - **[성과]** 알림 INSERT를 샤드 DB로 분리해 기본 DB QPS `363.73 → 145.68` (**-60%**), 인바운드 트래픽 `392kB/s → 23.0kB/s` (**-94%**)
+   - **[추가]** [Snowflake ID 키 생성기 적용](docs/issues/issue6-1.md)
+   - **[추가]** [샤딩 적용 과정에서 발생한 알림 엔티티의 연관관계 문제](docs/issues/issue6-2.md)
 
 <br>
 
