@@ -50,22 +50,6 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 ## 2. 아키텍처
 
-**✅ 멀티 모듈**
-
-| 모듈명 | 설명 | 상세 설명                                             |
-| --- | --- |---------------------------------------------------|
-| `server-social`| 기본 API 서버 (Producer) | 기본(회원, 게시글, 팔로우 등) SNS 기능 / 이벤트 발행 / `port:8080`  |
-| `server-notification` | 알림 조회 API 서버 | 알림 조회 전용 / 생성 서버와 분리해서 부하 및 장애 차단 / `port:8081`   |
-| `server-consumer`| 알림 생성 서버 (Consumer) | `server-social`에서 발행한 이벤트(게시글 작성, 팔로우 등)를 받아 알림 생성 |
-| `server-batch`| 배치 서버 | 사용자에게 노출되지 않는 알림 데이터를 아카이브 DB에 이관                 |
-| `common-web` | 웹 계층 공통 처리 | 인터셉터 기반 로그인 체크, 전역 예외 처리, 공통 응답 포맷 등              |
-| `common-event` | 이벤트 메시지 공통 정의 | 서버끼리 `Kafka`로 주고받는 이벤트 메시지와 토픽 정의                 |
-| `domain-social` | 기본 도메인 | 기본(회원, 게시글, 좋아요 등) DB의 엔티티와 리포지토리 정의              |
-| `domain-notification` | 알림 도메인 | 알림 DB의 엔티티와 리포지토리 정의                              |
-| `infra-sharding`| DB 샤딩 설정 | 샤딩 처리된 알림 DB를 위한 샤딩 관련 코드                         |
-
-<br>
-
 **✅ 전체 구조**
 
 <img width="800" height="434" alt="architecture" src="docs/img/architecture.png" />
@@ -89,13 +73,30 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 <br>
 
+**✅ 멀티 모듈**
+
+| 모듈명 | 설명 | 상세 설명                                             |
+| --- | --- |---------------------------------------------------|
+| `server-social`| 기본 API 서버 (Producer) | 기본(회원, 게시글, 팔로우 등) SNS 기능 / 이벤트 발행 / `port:8080`  |
+| `server-notification` | 알림 조회 API 서버 | 알림 조회 전용 / 생성 서버와 분리해서 부하 및 장애 차단 / `port:8081`   |
+| `server-consumer`| 알림 생성 서버 (Consumer) | `server-social`에서 발행한 이벤트(게시글 작성, 팔로우 등)를 받아 알림 생성 |
+| `server-batch`| 배치 서버 | 사용자에게 노출되지 않는 알림 데이터를 아카이브 DB에 이관                 |
+| `common-web` | 웹 계층 공통 처리 | 인터셉터 기반 로그인 체크, 전역 예외 처리, 공통 응답 포맷 등              |
+| `common-event` | 이벤트 메시지 공통 정의 | 서버끼리 `Kafka`로 주고받는 이벤트 메시지와 토픽 정의                 |
+| `domain-social` | 기본 도메인 | 기본(회원, 게시글, 좋아요 등) DB의 엔티티와 리포지토리 정의              |
+| `domain-notification` | 알림 도메인 | 알림 DB의 엔티티와 리포지토리 정의                              |
+| `infra-sharding`| DB 샤딩 설정 | 샤딩 처리된 알림 DB를 위한 샤딩 관련 코드                         |
+
+<br>
+
 ## 3. ERD
 
 <img width="648" height="356" alt="erd" src="docs/img/erd.png" />
 
-- DB는 **기본 DB**(회원, 팔로우, 게시글, 좋아요, 아웃박스), **알림 DB 샤드 2개**, **아카이브 DB**로 나뉩니다.
-- 알림 테이블은 `receiver_id`를 **샤드 키**로 사용해, 한 사용자의 알림 조회가 샤드 하나에서 끝납니다.
-- 알림 테이블의 PK는 샤드 간 중복이 없는 **Snowflake ID**이고, `created_at` 기준 **월 단위 파티션**으로 오래된 데이터를 빠르게 정리합니다.
+- DB는 **기본 DB**(회원, 팔로우, 게시글, 좋아요, 아웃박스), **알림 DB 샤드 2개**, **아카이브 DB**(알림)로 나뉩니다.
+- **파티셔닝** : 알림 테이블을 `created_at` 기준 월 단위로 나눠, 최근 30일 조회는 최대 2개 파티션만 읽고 오래된 데이터는 `DROP PARTITION`으로 빠르게 정리할 수 있게 했습니다.
+- **아카이빙** : 사용자에게 보이지 않는 알림은 `server-batch`가 데이터를 아카이브 DB로 이관합니다.
+- **샤딩** : 알림 DB는 `receiver_id % 2`로 나누는 모듈러 샤딩이 적용되었으며, PK는 샤드 간 중복이 없는 Snowflake ID를 사용합니다.
 - [ERD 설계 및 근거](docs/erd/erd.md)
 
 <br>
