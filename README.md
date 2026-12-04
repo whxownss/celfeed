@@ -12,7 +12,29 @@
 
 <br>
 
-**✅ 사용 기술** : `Java 21` / `Spring Boot 4.0.1` / `MySQL 8.4` / `Gradle 9.2.1`
+**✅ 핵심 성과**
+
+| 개선 | Before | After | 상세 |
+| :--- | --- | --- | --- |
+| 알림 10만 건 저장 (JdbcTemplate `batchUpdate`) | 219,420ms | 8,700ms (**-96%**) | [issue1](docs/issues/issue1.md) |
+| 알림 생성 부하 중 알림 조회 (생성·조회 서버 분리) | 약 14s | 약 60ms | [issue2](docs/issues/issue2.md) |
+| 게시글 작성 응답 시간 (알림 생성 비동기 처리) | 8,700ms | 160ms (**-98%**) | [issue3](docs/issues/issue3.md) |
+| 게시글 작성 TPS (Kafka 도입) | 94.6 | 255.1 (**+170%**) | [issue4](docs/issues/issue4-0.md) |
+| 최근 30일 알림 조회 (인덱스 + 파티셔닝) | 3,047ms | 16ms | [issue5](docs/issues/issue5-0.md) |
+| 알림 100만 건 삭제 (`DROP PARTITION`) | 22,469ms | 46ms (**-99%**) | [issue5](docs/issues/issue5-0.md) |
+| 기본 DB QPS (알림 DB 샤딩) | 363.73 | 145.68 (**-60%**) | [issue6](docs/issues/issue6-0.md) |
+
+<br>
+
+**✅ 사용 기술**
+
+| 분류 | 기술 |
+| :--- | :--- |
+| Backend | `Java 21` / `Spring Boot 4.0.1` / `Spring Data JPA` / `Querydsl` / `Spring Batch` / `Gradle 9.2.1` |
+| Database | `MySQL 8.4` (기본 DB, 알림 DB 샤드 2개, 아카이브 DB) |
+| Messaging / Cache | `Apache Kafka 4.4` / `Redis 7.4` |
+| Infra | `Docker Compose` / `Nginx` |
+| Monitoring / Test | `Prometheus` / `Grafana` / `mysqld_exporter` / `nGrinder` |
 
 <img width="600" height="325" alt="skills" src="docs/img/skills.png" />
 
@@ -21,11 +43,22 @@
 **✅ 실행 방법**
 
 ```bash
+# 애플리케이션 서버 + MySQL + Kafka + Redis + Nginx
 docker compose up --build
 ```
 ```bash
+# 위 구성 + 모니터링(Prometheus, Grafana) + 부하 테스트(nGrinder)
 docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --build
 ```
+
+| 서비스 | 주소                      | 비고                                             |
+| :--- |:------------------------|:-----------------------------------------------|
+| API (Nginx) | `http://localhost:80`    | 경로에 따라 기본 서버(`:8080`) / 알림 조회 서버(`:8081`)로 라우팅 |
+| Kafka UI | `http://localhost:8085` |                                                |
+| Redis Insight | `http://localhost:5540` |                                                |
+| Prometheus | `http://localhost:9090` | 모니터링 구성 실행 시                                   |
+| Grafana | `http://localhost:3000` | 모니터링 구성 실행 시                                   |
+| nGrinder | `http://localhost:9000` | 모니터링 구성 실행 시                                   |
 
 <br>
 
@@ -61,7 +94,12 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 <img width="750" height="250" alt="flow" src="docs/img/flow.png" />
 
-- [상세 설명](docs/flow/flow.md)
+- 비즈니스 데이터와 이벤트를 **같은 트랜잭션으로 아웃박스 테이블에 저장**해 이벤트 유실을 막습니다. ([트랜잭셔널 아웃박스 패턴](docs/flow/flow.md#4-트랜잭셔널-아웃박스-패턴))
+- 아웃박스는 **즉시 발행**과 **폴링(Fallback)** 두 경로로 Kafka에 발행합니다. ([Outbox Relay](docs/flow/flow.md#5-outbox-relay))
+- Consumer는 **Redis 완료 마크와 분산 락**으로 중복 메시지를 걸러냅니다. ([Consumer 멱등 처리](docs/flow/flow.md#7-consumer-멱등-처리))
+- 재시도해도 실패하는 메시지는 **DLQ(`*.DLT` 토픽)** 로 격리합니다. ([DLQ](docs/flow/flow.md#10-dlq-dead-letter-queue))
+- 알림 전송(푸시)은 **DB 트랜잭션 밖에서 best-effort 방식**으로 수행합니다. ([알림 전송은 트랜잭션 밖에서](docs/flow/flow.md#9-알림-전송은-트랜잭션-밖에서))
+- [알림 발생 흐름 전체 설명](docs/flow/flow.md)
 
 <br>
 
@@ -74,6 +112,8 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 <br>
 
 ## 4. 알림 서버의 발전
+
+> 아래 문서는 단계별 개선 **과정의 기록**입니다. 현재 최종 구조는 [알림 발생 흐름](docs/flow/flow.md)을 기준으로 합니다.
 
 1. [JdbcTemplate : 벌크 INSERT 최적화](docs/issues/issue1.md)
 2. [알림 생성 서버와 조회 서버의 분리 : 장애 전파 차단](docs/issues/issue2.md)
@@ -95,3 +135,13 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 - [HandlerMethodArgumentResolver를 활용하여 로그인 ID 쉽게 가져오기](docs/commons/common2.md)
 - [@ExceptionHandler를 활용한 공통 예외 처리 (ft. HandlerExceptionResolver)](docs/commons/common3.md)
 - [공통 응답 포맷](docs/commons/common4.md)
+
+<br>
+
+## 6. 한계와 개선 방향
+
+- **알림 유니크 키가 중복 저장을 막지 못함** : 파티션 제약으로 유니크 키에 저장 시각(`created_at`)이 포함되어, Redis 완료 마크가 없는 상태에서 재처리하면 알림이 중복 저장될 수 있습니다. ([상세](docs/flow/flow.md#13-한계와-개선-방향))
+- **단일 Kafka 브로커** : `acks=all`이어도 레플리카가 1개라 브로커 디스크 장애 시 유실될 수 있습니다. 운영 환경에서는 `replication.factor=3`, `min.insync.replicas=2`가 필요합니다. ([상세](docs/flow/flow.md#13-한계와-개선-방향))
+- **FAILED 아웃박스·DLT 재처리 수단 부재** : 보관만 하고 있어, 모니터링 알림과 재발행 API·배치가 필요합니다. ([상세](docs/flow/flow.md#13-한계와-개선-방향))
+- **파티션 추가·삭제 미자동화** : 정의된 파티션 이후의 알림은 모두 `pmax`에 쌓이므로, 이관 후 `DROP`과 다음 달 파티션 생성 작업이 필요합니다. ([상세](docs/erd/erd.md#4-한계와-개선-방향))
+- **샤드 증설 시 데이터 재배치** : 알림 DB는 `receiver_id % 샤드 수`로 나누는 모듈러 샤딩이라, 샤드를 2개에서 3개로 늘리면 회원의 약 2/3가 다른 샤드로 배정되어 기존 알림을 옮겨야 합니다. ([상세](docs/erd/erd.md#4-한계와-개선-방향))
