@@ -8,21 +8,7 @@
 >
 > 셀럽이 `게시글을 작성`하면 팬들에게 알림이 전송되고, 팬이 `팔로우`하거나 `게시글에 좋아요`를 누르면 셀럽에게 알림이 전송됩니다.
 >
-> 이처럼 알림 이벤트를 중심으로 알림 기능 구현에 중점을 두었습니다.
-
-<br>
-
-**✅ 핵심 성과**
-
-| 개선 | Before | After | 상세 |
-| --- | --- | --- | --- |
-| 알림 10만 건 저장 (JdbcTemplate `batchUpdate`) | 219,420ms | 8,700ms (**-96%**) | [issue1](docs/issues/issue1.md) |
-| 알림 생성 부하 중 알림 조회 (생성·조회 서버 분리) | 약 14s | 약 60ms | [issue2](docs/issues/issue2.md) |
-| 게시글 작성 응답 시간 (알림 생성 비동기 처리) | 8,700ms | 160ms (**-98%**) | [issue3](docs/issues/issue3.md) |
-| 게시글 작성 TPS (Kafka 도입) | 94.6 | 255.1 (**+170%**) | [issue4](docs/issues/issue4-0.md) |
-| 최근 30일 알림 조회 (인덱스 + 파티셔닝) | 3,047ms | 16ms | [issue5](docs/issues/issue5-0.md) |
-| 알림 100만 건 삭제 (`DROP PARTITION`) | 22,469ms | 46ms (**-99%**) | [issue5](docs/issues/issue5-0.md) |
-| 기본 DB QPS (알림 DB 샤딩) | 363.73 | 145.68 (**-60%**) | [issue6](docs/issues/issue6-0.md) |
+> 이처럼 알림 이벤트의 생성·전달·저장 과정에 중점을 두었습니다.
 
 <br>
 
@@ -64,22 +50,6 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 ## 2. 아키텍처
 
-**✅ 멀티 모듈**
-
-| 모듈명 | 설명 | 상세 설명                                             |
-| --- | --- |---------------------------------------------------|
-| `server-social`| 기본 API 서버 (Producer) | 기본(회원, 게시글, 팔로우 등) SNS 기능 / 이벤트 발행 / `port:8080`  |
-| `server-notification` | 알림 조회 API 서버 | 알림 조회 전용 / 생성 서버와 분리해서 부하 및 장애 차단 / `port:8081`   |
-| `server-consumer`| 알림 생성 서버 (Consumer) | `server-social`에서 발행한 이벤트(게시글 작성, 팔로우 등)를 받아 알림 생성 |
-| `server-batch`| 배치 서버 | 사용자에게 노출되지 않는 알림 데이터를 아카이브 DB에 이관                 |
-| `common-web` | 웹 계층 공통 처리 | 인터셉터 기반 로그인 체크, 전역 예외 처리, 공통 응답 포맷 등              |
-| `common-event` | 이벤트 메시지 공통 정의 | 서버끼리 `Kafka`로 주고받는 이벤트 메시지와 토픽 정의                 |
-| `domain-social` | 기본 도메인 | 기본(회원, 게시글, 좋아요 등) DB의 엔티티와 리포지토리 정의              |
-| `domain-notification` | 알림 도메인 | 알림 DB의 엔티티와 리포지토리 정의                              |
-| `infra-sharding`| DB 샤딩 설정 | 샤딩 처리된 알림 DB를 위한 샤딩 관련 코드                         |
-
-<br>
-
 **✅ 전체 구조**
 
 <img width="800" height="434" alt="architecture" src="docs/img/architecture.png" />
@@ -103,10 +73,30 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 <br>
 
+**✅ 멀티 모듈**
+
+| 모듈명 | 설명 | 상세 설명                                             |
+| --- | --- |---------------------------------------------------|
+| `server-social`| 기본 API 서버 (Producer) | 기본(회원, 게시글, 팔로우 등) SNS 기능 / 이벤트 발행 / `port:8080`  |
+| `server-notification` | 알림 조회 API 서버 | 알림 조회 전용 / 생성 서버와 분리해서 부하 및 장애 차단 / `port:8081`   |
+| `server-consumer`| 알림 생성 서버 (Consumer) | `server-social`에서 발행한 이벤트(게시글 작성, 팔로우 등)를 받아 알림 생성 |
+| `server-batch`| 배치 서버 | 사용자에게 노출되지 않는 알림 데이터를 아카이브 DB에 이관                 |
+| `common-web` | 웹 계층 공통 처리 | 인터셉터 기반 로그인 체크, 전역 예외 처리, 공통 응답 포맷 등              |
+| `common-event` | 이벤트 메시지 공통 정의 | 서버끼리 `Kafka`로 주고받는 이벤트 메시지와 토픽 정의                 |
+| `domain-social` | 기본 도메인 | 기본(회원, 게시글, 좋아요 등) DB의 엔티티와 리포지토리 정의              |
+| `domain-notification` | 알림 도메인 | 알림 DB의 엔티티와 리포지토리 정의                              |
+| `infra-sharding`| DB 샤딩 설정 | 샤딩 처리된 알림 DB를 위한 샤딩 관련 코드                         |
+
+<br>
+
 ## 3. ERD
 
 <img width="648" height="356" alt="erd" src="docs/img/erd.png" />
 
+- DB는 **기본 DB**(회원, 팔로우, 게시글, 좋아요, 아웃박스), **알림 DB 샤드 2개**, **아카이브 DB**(알림)로 나뉩니다.
+- **파티셔닝** : 알림 테이블을 `created_at` 기준 월 단위로 나눠, 최근 30일 조회는 최대 2개 파티션만 읽고 오래된 데이터는 `DROP PARTITION`으로 빠르게 정리할 수 있게 했습니다.
+- **아카이빙** : 사용자에게 보이지 않는 알림은 `server-batch`가 데이터를 아카이브 DB로 이관합니다.
+- **샤딩** : 알림 DB는 `receiver_id % 2`로 나누는 모듈러 샤딩이 적용되었으며, PK는 샤드 간 중복이 없는 Snowflake ID를 사용합니다.
 - [ERD 설계 및 근거](docs/erd/erd.md)
 
 <br>
@@ -116,16 +106,22 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 > 아래 문서는 단계별 개선 **과정의 기록**입니다. 현재 최종 구조는 [알림 발생 흐름](docs/flow/flow.md)을 기준으로 합니다.
 
 1. [JdbcTemplate : 벌크 INSERT 최적화](docs/issues/issue1.md)
+   - **[성과]** 팔로워 10만 명에 대한 알림 저장 `219,420ms → 8,700ms` (**-96%**)
 2. [알림 생성 서버와 조회 서버의 분리 : 장애 전파 차단](docs/issues/issue2.md)
+   - **[성과]** 알림 생성 부하 중 알림 조회 응답 `약 14s → 약 60ms`
 3. [Thread Pool 기반 알림 생성 비동기 처리 : 응답 시간 단축](docs/issues/issue3.md)
+   - **[성과]** 팔로워 10만 명 셀럽의 게시글 작성 응답 `8,700ms → 160ms` (**-98%**)
 4. [Message Queue 도입 : 알림 데이터 보호](docs/issues/issue4-0.md)
-   - [[Querydsl] Cursor-based Pagination](docs/issues/issue4-1.md)
+   - **[성과]** 게시글 작성 부하 테스트 TPS `94.6 → 255.1` (**+170%**), 평균 응답 `1,058ms → 390ms` (**-63%**)
+   - **[추가]** [Cursor-based Pagination](docs/issues/issue4-1.md)
 5. [알림 테이블 파티셔닝 : 데이터 조회 및 삭제 쿼리 속도 향상](docs/issues/issue5-0.md)
-   - [[JPA] 복합 키와 @GeneratedValue를 함께 사용할 수 없는 제약](docs/issues/issue5-1.md)
-   - [[Spring Batch] 대량의 알림 데이터 이관](docs/issues/issue5-2.md)
+   - **[성과]** 최근 30일 알림 조회 `3,047ms → 16ms`, 알림 100만 건 삭제 `22,469ms → 46ms` (**-99%**)
+   - **[추가]** [복합 키와 @GeneratedValue를 함께 사용할 수 없는 제약](docs/issues/issue5-1.md)
+   - **[추가]** [대량의 알림 데이터 이관](docs/issues/issue5-2.md)
 6. [알림 DB 샤딩 : 트래픽 분산](docs/issues/issue6-0.md)
-   - [[JPA] Snowflake ID 키 생성기 적용](docs/issues/issue6-1.md)
-   - [[JPA] 샤딩 적용 과정에서 발생한 알림 엔티티의 연관관계 문제](docs/issues/issue6-2.md)
+   - **[성과]** 알림 INSERT를 샤드 DB로 분리해 기본 DB QPS `363.73 → 145.68` (**-60%**)
+   - **[추가]** [Snowflake ID 키 생성기 적용](docs/issues/issue6-1.md)
+   - **[추가]** [샤딩 적용 과정에서 발생한 알림 엔티티의 연관관계 문제](docs/issues/issue6-2.md)
 
 <br>
 
