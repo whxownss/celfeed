@@ -10,7 +10,7 @@ app:
           driver-name: com.mysql.cj.jdbc.Driver
           max-pool: 10
           min-idle: 10
-          timeout: 30000
+          timeout: 3000
         - shard-no: 1
           name: notification-shard-1
           url: jdbc:mysql://mysql-notification2:3306/celfeed_notification2?rewriteBatchedStatements=true
@@ -19,7 +19,7 @@ app:
           driver-name: com.mysql.cj.jdbc.Driver
           max-pool: 10
           min-idle: 10
-          timeout: 30000
+          timeout: 3000
   sharding:
     notification:
       strategy: MODULAR

@@ -95,7 +95,7 @@ public class NotificationFanOutListener {
 ```
 - `WRITE_POST` 토픽을 구독하는 Consumer는 알림 생성 작업을 한 번에 처리하지 않고, `BATCH_SIZE`씩 팔로워를 나누어 조회한 뒤, `NOTI_BATCH` 토픽에 `send()` 하여 알림 생성을 처리합니다.
 - 알림 생성을 다른 Consumer에서 나누어 처리하는 이유는, 하나의 Consumer에서 무거운 INSERT 작업을 처리할 경우 병목이 발생할 수 있기 때문입니다.
-- 또한 트래픽이 집중된 상황에서 팔로워 수가 매우 많은 회원의 경우, 모든 팔로워를 한 번에 조회하면 OOM가 발생할 수도 있습니다.
+- 또한 트래픽이 집중된 상황에서 팔로워 수가 매우 많은 회원의 경우, 모든 팔로워를 한 번에 조회하면 OOM이 발생할 수도 있습니다.
 - `BATCH_SIZE씩조회()` 쿼리는 [커서 기반 페이징](/docs/issues/issue4-1.md) 방식을 선택했습니다.
 
 <br>
@@ -160,7 +160,7 @@ public class NotificationListener {
     
     ![issue4-0-01](/docs/img/issue4-0-01.png)
     1. "y"라는 메시지를 Producer가 브로커에게 전송합니다.
-    2. 해당 메시지는 브로커에 의해 정삭적으로 파티션에 저장됩니다.
+    2. 해당 메시지는 브로커에 의해 정상적으로 파티션에 저장됩니다.
     3. **네트워크 지연 등의 이유로 Producer에게 Ack가 실패**합니다.
     4. Producer는 오류로 판단하고 **동일한 메시지를 다시 전송**합니다.
     5. 브로커에는 "y"가 **중복으로 저장**됩니다.
@@ -180,7 +180,7 @@ public class NotificationListener {
 	2. Producer가 메시지를 보내는 각 토픽 파티션마다 별도의 Seq가 유지됩니다.
 	3. **네트워크 지연 등의 이유로 Producer에게 Ack가 실패**합니다.
 	4. Producer는 오류로 판단하고 **동일한 메시지를 다시 전송**합니다.
-	5. 브로커는 Producer의 요청이 토픽 파티션 내의 같은 PID에 대해 마지막으로 커밋된 메시지보다 **Seq가 정확히 1만큼 크지 않을 경우, Producer의 요청을 거부**합니다.
+	5. 브로커는 같은 PID의 토픽 파티션에 마지막으로 저장된 Seq와 비교하여, **Seq가 이미 저장된 번호 이하이면 중복으로 판단해 저장하지 않고 Ack만 반환**합니다.
 </aside>
 
 <br>
@@ -269,7 +269,7 @@ public class KafkaProducerConfig {
 public class KafkaProducerConfig {
 
     @Bean // [1]
-    public ProducerFactory<String, WritePostMessage> wirtePostNotiProducerFactory() {
+    public ProducerFactory<String, WritePostMessage> writePostNotiProducerFactory() {
         Map<String, Object> configs = new HashMap<>();
         // bootstrap servers, key/value serializer 설정 ...
 
@@ -281,12 +281,12 @@ public class KafkaProducerConfig {
 
     @Bean
     public KafkaTransactionManager<String, WritePostMessage> kafkaTransactionManager() {
-        return new KafkaTransactionManager<>(wirtePostNotiProducerFactory()); // [3]
+        return new KafkaTransactionManager<>(writePostNotiProducerFactory()); // [3]
     }
 
     @Bean
     public KafkaTemplate<String, WritePostMessage> writePostNotiKafkaTemplate() {
-        return new KafkaTemplate<>(wirtePostNotiProducerFactory());
+        return new KafkaTemplate<>(writePostNotiProducerFactory());
     }
     ...
 }
@@ -331,7 +331,7 @@ public class KafkaConsumerConfig {
     public ConsumerFactory<String, WritePostMessage> writePostNotiConsumerFactory() {
         Map<String, Object> props = new HashMap<>();
         // bootstrap servers, group id, auto commit 설정 ...
-        props.put(ConsumerConfig.ISOLATION_LEVEL_CONFIG, "read_commited"); // [6]
+        props.put(ConsumerConfig.ISOLATION_LEVEL_CONFIG, "read_committed"); // [6]
 
         return new DefaultKafkaConsumerFactory<>(
 				props,
@@ -348,7 +348,7 @@ public class KafkaConsumerConfig {
 
 **[3]** `KafkaProducerConfig`에서 등록한 `KafkaTransactionManager`를 주입받습니다.
 
-**[4]** 리스너 컨테이너에 `KafkaAwareTransactionManager`를 설정하면 컨테이너는 리스너를 호출하기 전에 트랜잭션을 시작합니다. 또한 리스너에서 수행하는 모든 `KafkaTemplate` 작업은 트랜잭션에 포함되고 리스너가 레코드를 성공적으로 처리하면 컨테이너는 `producer.sendOffsetsToTransaction()`을 사용하여 트랜잭션 매니저에게 offset을 전송합니다.
+**[4]** 리스너 컨테이너에 `KafkaAwareTransactionManager`를 설정하면 컨테이너는 리스너를 호출하기 전에 트랜잭션을 시작합니다. 또한 리스너에서 수행하는 모든 `KafkaTemplate` 작업은 트랜잭션에 포함되고 리스너가 레코드를 성공적으로 처리하면 컨테이너는 `producer.sendOffsetsToTransaction()`을 사용하여 offset을 트랜잭션에 포함시킵니다.
 
 **[5]** `NOTI_BATCH` 메시지를 소비하는 Consumer를 생산하는 `ConsumerFactory`입니다.
 
@@ -367,7 +367,7 @@ public class KafkaConsumerConfig {
 
 <br>
 
-➡️ Kafka 트랜잭션을 통해 **offset commit과 메시지 전송을 하나의 트랜잭션**으로 묶어 처리했습니다. 이로써, **정확히 한 번**을 보장할 수 있게 되었고, 신뢰성 있는 Kafka 애플리케이션이 되었습니다.
+➡️ Kafka 트랜잭션을 통해 **offset commit과 메시지 전송을 하나의 트랜잭션**으로 묶어 처리했습니다. 이로써, `WRITE_POST` → `NOTI_BATCH` 구간에서 **정확히 한 번**을 보장할 수 있게 되었고, 신뢰성 있는 Kafka 애플리케이션이 되었습니다.
 
 <br>
 
@@ -426,7 +426,7 @@ public void test() {
     - TPS(초당 처리한 트랜잭션 수)가 **약 2.7배 증가**했습니다.
     - MTT(평균 테스트 완료 시간)는 **약 2.7배 감소**했습니다.
     - JVM 프로세스의 최대 CPU 사용량은 **약 1.5배 감소**했습니다.
-    - TPS 그래프가 좀 더 안정적인 모습을 띠고있습니다.
+    - TPS 그래프가 좀 더 안정적인 모습을 띠고 있습니다.
 
 <br>
 
@@ -451,4 +451,4 @@ public void test() {
 
 <br><br>
 
-[뒤로가기](https://github.com/whxownss/celfeed#4-%EC%95%8C%EB%A6%BC-%EC%84%9C%EB%B2%84%EC%9D%98-%EB%B0%9C%EC%A0%84)
+[뒤로가기](/README.md#4-알림-서버의-발전)

@@ -3,9 +3,9 @@
 <br>
 
 ## 1. 개요
- 
+
 > 비즈니스 로직을 수행하면서 로그인한 회원의 ID가 필요한 경우가 빈번하게 있습니다. 기존에는 필요할 때마다 세션에서 ID를 직접 가져왔지만, 이렇게 하면 코드가 중복되는 문제가 발생합니다.
-> 
+>
 > 이러한 문제를 `HandlerMethodArgumentResolver`를 활용하여 해결했습니다.
 
 <br>
@@ -20,7 +20,7 @@
 ```java
 public interface HandlerMethodArgumentResolver { // [1]
     boolean supportsParameter(MethodParameter parameter); // [2]
-    
+
     Object resolveArgument(MethodParameter parameter, // [3]
                            ModelAndViewContainer mavContainer,
                            NativeWebRequest webRequest,
@@ -39,14 +39,14 @@ public interface HandlerMethodArgumentResolver { // [1]
 ```java
 public class RequestMappingHandlerAdapter extends AbstractHandlerMethodAdapter implements ... { // [1]
     private HandlerMethodArgumentResolverComposite argumentResolvers;
-    ...	
+    ...
     protected ModelAndView invokeHandlerMethod(HttpServletRequest request,
                                                HttpServletResponse response,
-                                               HandlerMethod handlerMethod) 
+                                               HandlerMethod handlerMethod)
                                                throws Exception {
         ...
         ServletInvocableHandlerMethod invocableMethod = createInvocableHandlerMethod(handlerMethod);
-                        
+
         if (this.argumentResolvers != null) { // [2]
             invocableMethod.setHandlerMethodArgumentResolvers(this.argumentResolvers);
         }
@@ -61,7 +61,7 @@ public class RequestMappingHandlerAdapter extends AbstractHandlerMethodAdapter i
 **[2]** `HandlerMethodArgumentResolver` 리스트가 있는 `this.argumentResolvers`를 실행할 핸들러 메서드에 등록합니다.
 
 ![common2-1](/docs/img/common2-1.png)
-    
+
 
 **[3]** 핸들러 메서드를 실행하는 코드로, 내부적으로는 메서드의 각 파라미터에 대해 등록된 리졸버 리스트를 확인하고, 지원 가능한 리졸버가 있으면 해당 리졸버로 값을 변환한 뒤 주입하는 과정이 포함됩니다.
 
@@ -69,7 +69,7 @@ public class RequestMappingHandlerAdapter extends AbstractHandlerMethodAdapter i
 
 ## 3. 리졸버 사용
 
-> `HandlerMethodArgumentResolver`를 구현하여 로그인한 ID를 파라미터로 쉽게 가져와 보겠습니다.
+> `HandlerMethodArgumentResolver`를 구현하여 로그인한 회원의 ID를 파라미터로 쉽게 가져와 보겠습니다.
 
 <br>
 
@@ -87,12 +87,12 @@ public @interface Login {
 **✅ LoginMemberArgumentResolver**
 ```java
 public class LoginMemberArgumentResolver implements HandlerMethodArgumentResolver {
-		
+
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
         boolean hasLoginAnnotation = parameter.hasParameterAnnotation(Login.class);
         boolean hasLongType = Long.class.isAssignableFrom(parameter.getParameterType());
-    
+
         return hasLoginAnnotation && hasLongType; // [1]
     }
 
@@ -113,17 +113,17 @@ public class LoginMemberArgumentResolver implements HandlerMethodArgumentResolve
 ```
 **[1]** 메서드의 파라미터에 `@Login` 애노테이션이 있고, Long 타입인 경우에만 true를 반환합니다.
 
-**[2]** 세션이 null인(로그인을 하지 않은) 경우 null을 반환하지만 로그인을 하지 않았을 때는 Interceptor에 의해 핸들러 메서드가 실행되지 않습니다.
+**[2]** 세션이 null인(로그인을 하지 않은) 경우 null을 반환합니다. 다만 로그인하지 않은 요청은 Interceptor에서 먼저 차단되므로 실제로 이 경우는 발생하지 않습니다.
 
-**[3]** 세션에서 로그인 ID를 가져와 반환합니다. 
+**[3]** 세션에서 로그인 ID를 가져와 반환합니다.
 
 <br>
 
 **✅ PostController**
 ```java
 @DeleteMapping("/{postId}")
-public ResponseEntity<ApiResponse<Void>> deletePost(@Login Long loginId, // **[1]**
-													@PathVariable Long postId) {
+public ResponseEntity<ApiResponse<Void>> deletePost(@Login Long loginId, // [1]
+                                                    @PathVariable Long postId) {
     postService.deletePost(loginId, postId);
     return ResponseEntityUtils.ok("게시글이 삭제되었습니다.");
 }
@@ -132,8 +132,8 @@ public ResponseEntity<ApiResponse<Void>> deletePost(@Login Long loginId, // **[1
 
 <br>
 
-➡️ `HandlerMethodArgumentResolver`를 통해 세션에서 로그인 ID를 가져오는 반복 코드를 없앨 수 있었고, 애노테이션까지 활용하여 핸들러 메서드 파리미터에 로그인 ID를 편리하게 주입받을 수 있게 되었습니다.
+➡️ `HandlerMethodArgumentResolver`를 통해 세션에서 로그인 ID를 가져오는 반복 코드를 없앨 수 있었고, 애노테이션까지 활용하여 핸들러 메서드 파라미터에 로그인 ID를 편리하게 주입받을 수 있게 되었습니다.
 
 <br><br>
 
-[뒤로가기](https://github.com/whxownss/celfeed#5-%EA%B3%B5%ED%86%B5-%EC%B2%98%EB%A6%AC)
+[뒤로가기](/README.md#5-공통-처리)

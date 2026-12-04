@@ -5,9 +5,9 @@
 ## 1. 개요
 
 > 알림 테이블은 서비스 특성상 다른 테이블에 비해 데이터가 매우 빠른 속도로 누적됩니다. 이로 인해 시간이 지날수록 **데이터베이스 성능 저하의 원인**이 될 수 있습니다.
-> 
+>
 > 테이블이 커지면 데이터와 인덱스 페이지가 Buffer Pool에 충분히 적재되지 않아, 캐시 미스가 빈번히 발생합니다. 그 결과 디스크 I/O가 증가하고, **단순한 조회 쿼리조차 응답 시간이 점점 느려**집니다.
-> 
+>
 > 또한 효율적인 데이터 관리를 위해 특정 기간이 지난 **데이터의 삭제 작업 역시 큰 부담**이 됩니다. 하나의 거대한 테이블에서 DELETE 작업을 수행할 경우, 각 row에 락이 걸려 작업 시간이 길어지고 그동안 다른 트랜잭션에도 영향을 미치게 됩니다.
 
 <br>
@@ -15,9 +15,9 @@
 ## 2. 기존 구조의 문제
 
 > 알림 서비스는 최근 30일까지의 알림만 제공합니다. **하나의 테이블로 모든 데이터를 관리**할 때 발생할 수 있는 문제를 자세히 살펴보겠습니다.
-> 
+>
 > `notification` 테이블에는 총 500만 건의 데이터가 존재합니다. (11월 100만, 12월 200만, 1월 200만)
-> 
+>
 > (모든 쿼리를 실행하기 전에 MySQL 서버를 재시작하여 Buffer Pool 초기화 후 실행했습니다.)
 
 <br>
@@ -25,18 +25,18 @@
 **✅ 최근 30일 데이터 조회**
 ```sql
 select n.id, n.receiver_id, n.type, n.target_id, n.is_read, n.created_at, m.nickname
-from notification n 
-join member m on m.id = n.sender_id 
-where n.receiver_id = 51 
-    and n.created_at <= current_timestamp()
-    and n.created_at >= curdate() - interval 29 day
-order by n.created_at desc;
+  from notification n
+  join member m on m.id = n.actor_id
+ where n.receiver_id = 51
+   and n.created_at <= current_timestamp()
+   and n.created_at >= curdate() - interval 29 day
+ order by n.created_at desc;
 ```
 - id가 51인 회원의 알림 데이터는 2건이 있는데 `3.047s`가 소요되었습니다.
 - 실행 계획
-    
+
     ![issue5-0-1](/docs/img/issue5-0-1.png)
-    
+
     - n(notification) 테이블을 중점적으로 보겠습니다.
     - **type 컬럼**
         - `ALL`은 풀 테이블 스캔으로 접근하는 것을 의미합니다.
@@ -44,7 +44,7 @@ order by n.created_at desc;
     - **filtered 컬럼**
         - rows 컬럼(쿼리를 처리하기 위해 읽어야 하는 레코드 수의 예측치)에서 1.11%만 필터링된 결과로 남을 것으로 예측하고 있습니다.
     - **Extra 컬럼**
-        - `Using where`은 스토리지 엔진이 읽은 레코드를 MySQL 엔진에서 추가로 필터링한 경우에 표시되며, filtered 컬럼값을 통해 Using where가 성능상 이슈가 있음을 알 수 있습니다.
+        - `Using where`는 스토리지 엔진이 읽은 레코드를 MySQL 엔진에서 추가로 필터링한 경우에 표시되며, filtered 컬럼값을 통해 Using where가 성능상 이슈가 있음을 알 수 있습니다.
         - `Using filesort`는 order by를 처리할 때 인덱스를 사용하지 못해서 조회된 레코드를 정렬용 메모리 버퍼에 복사해 정렬을 수행하게 된다는 것을 의미합니다.
 - 실행 계획 분석을 통해 인덱스를 추가하면 어느 정도 성능 향상이 있을 것으로 예측할 수 있습니다.
 
@@ -56,9 +56,9 @@ create index idx_receiver_create on notification (receiver_id, created_at desc);
 ```
 - 인덱스 추가 후 동일한 쿼리를 조회했을 때 `0.016s`로 **약 190배 빨라진** 것을 확인했습니다.
 - 실행 계획
-    
+
     ![issue5-0-2](/docs/img/issue5-0-2.png)
-    
+
     - **type 컬럼**
         - `range`는 인덱스 레인지 스캔으로 접근하는 것을 의미합니다.
         - where 절에서 이용할 수 있는 인덱스를 추가해서 인덱스 레인지 스캔을 선택한 것입니다.
@@ -99,7 +99,7 @@ delete
 ```sql
 create table notification (
     id          bigint      not null auto_increment,
-    created_at  datetime(6) not null,
+    created_at  datetime    not null,
     ...
     primary key (id, created_at)
 )
@@ -113,9 +113,9 @@ partition by range (to_days(created_at)) (
 - 파티션 테이블에서는 PK를 지정할 때, 반드시 파티션 키도 함께 포함되어야 하기 때문에 파티션 키로 사용되는 **created_at 컬럼을 id 컬럼과 함께 복합 키로 구성**했습니다.
 - 파티션 적용 후 최근 30일 데이터를 조회했을 때는 `1.281s`가 소요되었습니다.
 - 실행 계획
-    
+
     ![issue5-0-3](/docs/img/issue5-0-3.png)
-    
+
     - **partitions 컬럼**
         - 쿼리 수행 시 접근해야 할 것으로 판단되는 파티션이 표시됩니다.
         - **파티션 프루닝**이 적용되어 딱 필요한 파티션(p202601)만 접근하는 것을 확인할 수 있습니다.
@@ -139,9 +139,9 @@ create index idx_receiver_create on notification (receiver_id, created_at desc);
 ```
 - 인덱스 추가 후 동일한 쿼리를 조회했을 때 `0.016s`로 **약 80배 빨라진** 것을 확인했습니다.
 - 실행 계획
-    
+
     ![issue5-0-4](/docs/img/issue5-0-4.png)
-    
+
     - type 컬럼이 `range`(인덱스 레인지 스캔)로 표시되었습니다.
 
 <br>
@@ -160,7 +160,7 @@ alter table notification drop partition p202511;
 |  | 파티션 적용 전 | 파티션 적용 후 | 비교 |
 | :--- | ---: | ---: | ---: |
 | **최근 30일 데이터 조회** | 3,047ms | 1,281ms | **- 58%** |
-| **인덱스 추가 후 조회** | 16ms | 16ms | **+ 0%** |
+| **인덱스 추가 후 조회** | 16ms | 16ms | **0%** |
 | **데이터 삭제** | 22,469ms | 46ms | **- 99%** |
 
 <br>
@@ -172,11 +172,11 @@ alter table notification drop partition p202511;
 ## 5. 데이터 이관
 
 > 30일이 지난 알림 데이터는 더 이상 사용자에게 노출되지 않기 때문에, 기존에는 데이터(파티션)를 바로 삭제했습니다.
-> 
+>
 > 하지만 새로운 요구사항으로 해당 데이터가 필요할 수도 있어, 단순 삭제보다는 아카이브 DB에 별도로 보관하는 방식이 더 적절합니다.
-> 
+>
 > 이를 위해 [Spring Batch를 활용하여 대량의 데이터를 이관](/docs/issues/issue5-2.md)하도록 구현했습니다.
 
 <br><br>
 
-[뒤로가기](https://github.com/whxownss/celfeed#4-%EC%95%8C%EB%A6%BC-%EC%84%9C%EB%B2%84%EC%9D%98-%EB%B0%9C%EC%A0%84)
+[뒤로가기](/README.md#4-알림-서버의-발전)

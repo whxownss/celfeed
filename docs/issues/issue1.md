@@ -34,9 +34,9 @@ followers.forEach(follower -> notificationRepository.save(Notification.create(..
 
 ![issue1-1](/docs/img/issue1-1.png)
 - 게시글 작성 후 응답까지 약 3분 40초의 상당히 긴 시간이 소요되었습니다.
-- 알림 테이블은 auto_increament로 PK 값을 생성하므로, 알림 엔티티의 `@GeneratedValue` 키 생성 전략으로 `IDENTITY`를 사용합니다.
+- 알림 테이블은 auto_increment로 PK 값을 생성하므로, 알림 엔티티의 `@GeneratedValue` 키 생성 전략으로 `IDENTITY`를 사용합니다.
 - `hibernate.jdbc.batch_size` 옵션이 존재하지만, JPA는 엔티티를 영속성 컨텍스트에 저장하기 위해 키 값이 필요하며 `IDENTITY` 전략은 INSERT가 수행되어야 PK 값을 알 수 있기 때문에 배치 처리가 적용되지 않습니다.
-- `save()` 1건당 DB 통신이 1회 발행하므로, 총 10만 건의 DB 통신으로 인해 병목이 발생하게 됩니다.
+- `save()` 1건당 DB 통신이 1회 발생하므로, 총 10만 건의 DB 통신으로 인해 병목이 발생하게 됩니다.
 
 <br>
 
@@ -116,15 +116,14 @@ spring:
 
 ```java
 String sql = "insert into " +
-	  " notification (id, receiver_id, sender_id, type, target_id, is_read, created_at) " +
-	  " values (?, ?, ?, ?, ?, 'N', now())";
+	  " notification (receiver_id, actor_id, type, target_id, is_read, created_at) " +
+	  " values (?, ?, ?, ?, 'N', now())";
 
 jdbcTemplate.batchUpdate(sql, batchList, batchList.size(), (ps, argument) -> {
     ps.setLong(1, argument.getReceiverId());
-    ps.setLong(2, argument.getSenderId());
+    ps.setLong(2, argument.getActorId());
     ps.setString(3, argument.getType());
-    ps.setString(4, argument.getTargetType());
-    ps.setLong(5, argument.getTargetId());
+    ps.setLong(4, argument.getTargetId());
 });
 ```
 - JPA는 `IDENTITY` 전략 사용 시 배치 처리가 불가능하므로, 대량의 INSERT 쿼리 성능 개선을 위해 JdbcTemplate의 `batchUpdate()`를 사용했습니다.
@@ -151,4 +150,4 @@ jdbcTemplate.batchUpdate(sql, batchList, batchList.size(), (ps, argument) -> {
 
 <br><br>
 
-[뒤로가기](https://github.com/whxownss/celfeed#4-%EC%95%8C%EB%A6%BC-%EC%84%9C%EB%B2%84%EC%9D%98-%EB%B0%9C%EC%A0%84)
+[뒤로가기](/README.md#4-알림-서버의-발전)

@@ -5,9 +5,9 @@
 ## 1. 개요
 
 > [파티션을 적용](/docs/issues/issue5-0.md)하여 대량의 데이터가 있는 알림 테이블에서 데이터 조회 및 삭제 시 쿼리 속도가 느려지는 문제를 해결했습니다.
-> 
+>
 > 하지만 파티셔닝은 단일 DB 인스턴스 내에서 데이터 접근 범위를 줄이는 데에는 효과적이지만, 트래픽 집중 시 DB 자체의 부하를 분산시키는 데는 한계가 있습니다.
-> 
+>
 > 따라서 **트래픽을 여러 DB 인스턴스로 분산**시킬 수 있는 샤딩을 적용하게 되었습니다.
 
 <br>
@@ -29,12 +29,12 @@
 create table notification (
     id          bigint      not null,
     receiver_id bigint      not null,
-    sender_id   bigint      not null,
+    actor_id    bigint      not null,
     type        varchar(20) not null,
     target_id   bigint      not null,
     is_read     varchar(1)  not null,
-    created_at  datetime(6) not null,
-    
+    created_at  datetime    not null,
+
     primary key (id, created_at),
     key idx_receiver_create (receiver_id, created_at desc)
 )
@@ -46,7 +46,7 @@ partition by range (to_days(created_at)) (
 );
 ```
 - `created_at` 컬럼을 파티션 키로 사용하므로, id 컬럼과 함께 복합 키로 PK를 구성하고 있습니다.
-- 대부분의 쿼리가 **”A의 최근 30일 알림”** 형식으로 조회되므로, `receiver_id` 컬럼과 `created_at` 컬럼으로 인덱스를 추가했습니다.
+- 대부분의 쿼리가 **"A의 최근 30일 알림"** 형식으로 조회되므로, `receiver_id` 컬럼과 `created_at` 컬럼으로 인덱스를 추가했습니다.
 
 <br>
 
@@ -75,14 +75,16 @@ partition by range (to_days(created_at)) (
 
 ➡️ 두 방식 모두 장단점이 있지만 레인지 샤딩의 경우 현재 서비스에 적합한 샤딩 키를 고르기 애매한 문제가 있기 때문에 **모듈러 샤딩 방식의 단점을 인지하고 도입**하기로 결정했습니다.
 
+> 샤드 증설 시 데이터 재배치 문제와 개선 방향은 [ERD 설계 및 근거 - 한계와 개선 방향](/docs/erd/erd.md#4-한계와-개선-방향)에 정리했습니다.
+
 <br>
 
 ## 4. Sharding 적용
 
 > 알림 테이블에 샤딩을 적용하기 위해 기존 DB와 분리된 **신규 DB 2개를 생성**했습니다.
-> 
+>
 > 분리된 DB로 인해 회원 엔티티와 연관관계를 맺고 있던 알림 엔티티에 문제가 발생하여, 연관관계를 제거하고 [회원의 id를 참조하는 방식으로 변경](/docs/issues/issue6-2.md)했습니다.
-
+>
 > 본격적으로 샤딩을 적용하면서 애플리케이션에 어떠한 변화가 있었는지 알아보겠습니다. ([참고한 링크](https://techblog.woowahan.com/2687))
 
 <br>
@@ -126,7 +128,7 @@ celfeed:
 public class ShardingDataSourceProperty {
 
     private List<Shard> shards;
-    
+
     @Getter
     @Setter
     public static class Shard {
@@ -161,7 +163,7 @@ public class NotificationDataSourceConfig {
             ShardingDataSourceProperty.Shard shard = notification.getShards().get(i);
 
             DataSource dataSource = dataSource(shard.getUsername(), shard.getPassword(), shard.getUrl());
-		            
+
             dataSourceMap.put(shard.getShardNo() + " " + shard.getName(), dataSource);
         }
 
@@ -184,7 +186,7 @@ public class NotificationDataSourceConfig {
 
 **[3]** 여러 `DataSource` 정보를 담아 `DataSourceRouter`에 등록합니다.
 
-**[4]** 샤딩에 따른 멀티 데이터소스 구성을 위해 필요한 클래스로, 라우터가 `determineCurrentLookupKey()` 메서드를 통해 데이터소스를 결정할 수 있게 합니다.
+**[4]** 트랜잭션 시작 시점이 아니라 실제 쿼리가 실행되는 시점까지 커넥션 획득을 지연시켜, 샤딩 정보가 설정된 이후에 라우터가 `determineCurrentLookupKey()` 메서드로 데이터소스를 결정할 수 있게 합니다.
 
 <br>
 
@@ -196,7 +198,7 @@ spring:
 
 celfeed:
   datasource:
-    ... 
+    ...
   sharding:
     notification:
       strategy: MODULAR
@@ -237,7 +239,7 @@ public class ShardingProperty {
 }
 ```
 - yaml 파일에서 추가한 샤딩 정보(`celfeed.sharding.notification`)를 매핑하기 위한 클래스입니다.
-- 새로운 샤딩 전략이 추가될 경우 해당 전략에 필요한 속성을 추가해 주면  됩니다.
+- 새로운 샤딩 전략이 추가될 경우 해당 전략에 필요한 속성을 추가해 주면 됩니다.
 
 <br>
 
@@ -268,7 +270,7 @@ public class NotificationShardingConfig {
     @PostConstruct
     public void init() {
         ShardingConfig.getShardingPropertyMap()
-                        .put(ShardingTarget.NOTIFICATION, notification); // [2]
+                .put(ShardingTarget.NOTIFICATION, notification); // [2]
     }
 }
 ```
@@ -283,7 +285,7 @@ public class NotificationShardingConfig {
 public class UserHolder {
 
     private static final ThreadLocal<Context> userContext = new ThreadLocal<>();
-    
+
     public static void setSharding(ShardingTarget target, long shardKey) {
         getUserContext().setSharding(new Sharding(target, shardKey));
     }
@@ -364,7 +366,7 @@ public class DataSourceRouter extends AbstractRoutingDataSource { // [1]
 
         int shardNo = 0;
         ShardingProperty shardingProperty = ShardingConfig.getShardingPropertyMap().get(sharding.getTarget()); // [7]
-		        
+
         if (shardingProperty.getStrategy() == ShardingStrategy.MODULAR) { // [8]
             shardNo = getShardNoByModular(sharding.getShardKey(), shardingProperty.getMod());
         }
@@ -459,7 +461,7 @@ public class NotificationJpaConfig { // [1]
 
 **[2]** basePackages에 포함되는 `JpaRepository`는 직접 등록한 `notificationEntityManagerFactory`를 통해 `EntityManager`를 만들고 `notificationTransactionManager`를 통해 트랜잭션을 관리하도록 합니다.
 
-**[3]** application.yml에 설정한 JPA 관련 속성들(hbm2ddl, naming_strategy 등)을 매핑시킵니다.
+**[3]** `application.yaml`에 설정한 JPA 관련 속성들(hbm2ddl, naming_strategy 등)을 매핑시킵니다.
 
 **[4]** `NotificationDataSourceConfig`에서 등록한 `DataSource`를 주입받습니다.
 
@@ -494,22 +496,24 @@ public class ServiceAspect {
     }
 
     @Around("service() && @within(sharding) && args(shardKey,..)") // [2]
-    public Object handler(ProceedingJoinPoint pjp, Sharding sharding, long shardKey) throws Throwable {																							    
+    public Object handler(ProceedingJoinPoint pjp, Sharding sharding, long shardKey) throws Throwable {
         UserHolder.setSharding(sharding.target(), shardKey); // [3]
-        Object returnVal = pjp.proceed();
-        UserHolder.clearSharding(); // [4]
 
-        return returnVal;
+        try {
+            return pjp.proceed();
+        } finally {
+            UserHolder.clearSharding(); // [4]
+        }
     }
 }
 ```
-**[1]** notification 패키지 하위에서 있는 클래스에 적용합니다.
+**[1]** notification 패키지 하위에 있는 클래스에 적용합니다.
 
-**[2]** 클래스에 `@Sharding` 애노테이션이 붙어있어야 하며 메서드의 첫 번째 인자가 long 타입이어야 하고, 해당 인자를 샤딩 키로 사용합니다. 즉, 샤딩 키로 사용하기로한 `receiverId`가 첫 번째 인자로 와야 합니다.
+**[2]** 클래스에 `@Sharding` 애노테이션이 붙어 있어야 하며 메서드의 첫 번째 인자가 long 타입이어야 하고, 해당 인자를 샤딩 키로 사용합니다. 즉, 샤딩 키로 사용하기로 한 `receiverId`가 첫 번째 인자로 와야 합니다.
 
 **[3]** 메서드 실행 전에 샤딩 타겟과 샤딩 키를 `ThreadLocal`에 보관합니다.
 
-**[4]** `ThreadLocal`을 초기화합니다.
+**[4]** 예외가 발생하더라도 `finally`에서 `ThreadLocal`을 초기화합니다. 스레드 풀 환경에서는 스레드가 재사용되므로, 초기화하지 않으면 이전 요청의 샤딩 정보가 다음 요청에 남을 수 있습니다.
 
 **[5]** Spring AOP는 여러 Aspect가 적용될 경우 실행 순서를 보장하지 않습니다. `@Transactional`이 시작되기 전에 [3]번 과정이 선행되어야 샤딩 정보가 먼저 결정되고, 그 정보를 기반으로 `DataSource`가 선택되기 때문에 `@Order(1)`를 통해 우선순위를 정해줬습니다.
 
@@ -522,7 +526,7 @@ public class ServiceAspect {
 ## 5. 성능 테스트
 
 > nGrinder를 사용해 알림 DB에 부하를 가하고, **샤딩 적용 전과 후의 성능을 비교**했습니다.
-> 
+>
 > 또한 DB에 발생하는 부하를 확인하기 위해 Prometheus의 `mysqld_exporter`를 활용했습니다.
 
 <br>
@@ -533,7 +537,7 @@ public class ServiceAspect {
 public void test() {
     HTTPResponse loginResponse = request.POST("/api/members/login", ["id":"celeb10", "password":"1234123"])
     assertThat(loginResponse.statusCode, is(200))
-    
+
     HTTPResponse writePostResponse = request.POST("/api/posts", ["content":"알림 테스트용 게시글 작성"])
     assertThat(writePostResponse.statusCode, is(201))
 }
@@ -553,7 +557,7 @@ public void test() {
 - Test Script처럼 로그인하고 게시글을 작성하면 하나의 DB에서 아래와 같은 과정을 거칩니다.
     - 로그인할 때 member 테이블 `select`
     - 게시글 작성할 때 post 테이블 `insert`
-    - 팔로워 정보가져올 때 follow 테이블 `select`
+    - 팔로워 정보를 가져올 때 follow 테이블 `select`
     - 알림 데이터 생성할 때 notification 테이블 `insert`
 
 <br>
@@ -572,7 +576,7 @@ public void test() {
 - 가장 무거운 작업을 분리해서 부하를 분산시켰습니다.
     - 로그인할 때 member 테이블 `select`
     - 게시글 작성할 때 post 테이블 `insert`
-    - 팔로워 정보가져올 때 follow 테이블 `select`
+    - 팔로워 정보를 가져올 때 follow 테이블 `select`
     - 알림 데이터 생성할 때 notification 테이블 `insert` → 무거운 작업 분리
 
 <br>
@@ -585,7 +589,7 @@ public void test() {
 | **Mean Test Time** | 3,028.87ms | 2,686.87ms | **- 11%** |
 | **QPS** | 363.73 | 145.68 | **- 60%** |
 | **Mean Inbound Traffic** | 392kB/s | 23.0kB/s | **- 94%** |
-- vuser는 100(5*20)으로 설정하고 3분간 테스트를 진행했습니다.
+- vuser는 100(5 * 20)으로 설정하고 3분간 테스트를 진행했습니다.
 - 샤딩 적용 후, **기존 DB**에 유의미한 성능 개선을 확인할 수 있습니다.
     - 알림 테이블에 `insert`하는 작업을 다른 DB 인스턴스가 담당하게 되어, QPS(초당 처리되는 쿼리의 수)가 **약 2.5배 감소**했습니다.
     - DB가 수신하는 네트워크 트래픽을 나타내는 Inbound 값은 **약 17배 감소**했습니다.
@@ -608,4 +612,4 @@ public void test() {
 
 <br><br>
 
-[뒤로가기](https://github.com/whxownss/celfeed#4-%EC%95%8C%EB%A6%BC-%EC%84%9C%EB%B2%84%EC%9D%98-%EB%B0%9C%EC%A0%84)
+[뒤로가기](/README.md#4-알림-서버의-발전)
