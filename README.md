@@ -8,7 +8,7 @@
 >
 > 셀럽이 `게시글을 작성`하면 팬들에게 알림이 전송되고, 팬이 `팔로우`하거나 `게시글에 좋아요`를 누르면 셀럽에게 알림이 전송됩니다.
 >
-> 이처럼 알림 이벤트를 중심으로 알림 기능 구현에 중점을 두었습니다.
+> 이처럼 알림 이벤트의 생성·전달·저장 과정에 중점을 두었습니다.
 
 <br>
 
@@ -93,6 +93,9 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 <img width="648" height="356" alt="erd" src="docs/img/erd.png" />
 
+- DB는 **기본 DB**(회원, 팔로우, 게시글, 좋아요, 아웃박스), **알림 DB 샤드 2개**, **아카이브 DB**로 나뉩니다.
+- 알림 테이블은 `receiver_id`를 **샤드 키**로 사용해, 한 사용자의 알림 조회가 샤드 하나에서 끝납니다.
+- 알림 테이블의 PK는 샤드 간 중복이 없는 **Snowflake ID**이고, `created_at` 기준 **월 단위 파티션**으로 오래된 데이터를 빠르게 정리합니다.
 - [ERD 설계 및 근거](docs/erd/erd.md)
 
 <br>
@@ -106,16 +109,16 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 2. [알림 생성 서버와 조회 서버의 분리 : 장애 전파 차단](docs/issues/issue2.md)
    - **[성과]** 알림 생성 부하 중 알림 조회 응답 `약 14s → 약 60ms`
 3. [Thread Pool 기반 알림 생성 비동기 처리 : 응답 시간 단축](docs/issues/issue3.md)
-   - **[성과]** 팔로워 10만 명 셀럽의 게시글 작성 응답 `8,700ms → 160ms` (**-98%**), 부하 테스트 TPS `2.0 → 73.8`
+   - **[성과]** 팔로워 10만 명 셀럽의 게시글 작성 응답 `8,700ms → 160ms` (**-98%**)
 4. [Message Queue 도입 : 알림 데이터 보호](docs/issues/issue4-0.md)
    - **[성과]** 게시글 작성 부하 테스트 TPS `94.6 → 255.1` (**+170%**), 평균 응답 `1,058ms → 390ms` (**-63%**)
    - **[추가]** [Cursor-based Pagination](docs/issues/issue4-1.md)
 5. [알림 테이블 파티셔닝 : 데이터 조회 및 삭제 쿼리 속도 향상](docs/issues/issue5-0.md)
-   - **[성과]** 500만 건 테이블에서 최근 30일 알림 조회 `3,047ms → 16ms`, 한 달치 알림 100만 건 삭제 `22,469ms → 46ms` (**-99%**)
+   - **[성과]** 최근 30일 알림 조회 `3,047ms → 16ms`, 알림 100만 건 삭제 `22,469ms → 46ms` (**-99%**)
    - **[추가]** [복합 키와 @GeneratedValue를 함께 사용할 수 없는 제약](docs/issues/issue5-1.md)
    - **[추가]** [대량의 알림 데이터 이관](docs/issues/issue5-2.md)
 6. [알림 DB 샤딩 : 트래픽 분산](docs/issues/issue6-0.md)
-   - **[성과]** 알림 INSERT를 샤드 DB로 분리해 기본 DB QPS `363.73 → 145.68` (**-60%**), 인바운드 트래픽 `392kB/s → 23.0kB/s` (**-94%**)
+   - **[성과]** 알림 INSERT를 샤드 DB로 분리해 기본 DB QPS `363.73 → 145.68` (**-60%**)
    - **[추가]** [Snowflake ID 키 생성기 적용](docs/issues/issue6-1.md)
    - **[추가]** [샤딩 적용 과정에서 발생한 알림 엔티티의 연관관계 문제](docs/issues/issue6-2.md)
 
