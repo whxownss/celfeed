@@ -12,20 +12,6 @@
 
 <br>
 
-**✅ 핵심 성과**
-
-| 개선 | Before | After | 상세 |
-| --- | --- | --- | --- |
-| 알림 10만 건 저장 (JdbcTemplate `batchUpdate`) | 219,420ms | 8,700ms (**-96%**) | [issue1](docs/issues/issue1.md) |
-| 알림 생성 부하 중 알림 조회 (생성·조회 서버 분리) | 약 14s | 약 60ms | [issue2](docs/issues/issue2.md) |
-| 게시글 작성 응답 시간 (알림 생성 비동기 처리) | 8,700ms | 160ms (**-98%**) | [issue3](docs/issues/issue3.md) |
-| 게시글 작성 TPS (Kafka 도입) | 94.6 | 255.1 (**+170%**) | [issue4](docs/issues/issue4-0.md) |
-| 최근 30일 알림 조회 (인덱스 + 파티셔닝) | 3,047ms | 16ms | [issue5](docs/issues/issue5-0.md) |
-| 알림 100만 건 삭제 (`DROP PARTITION`) | 22,469ms | 46ms (**-99%**) | [issue5](docs/issues/issue5-0.md) |
-| 기본 DB QPS (알림 DB 샤딩) | 363.73 | 145.68 (**-60%**) | [issue6](docs/issues/issue6-0.md) |
-
-<br>
-
 **✅ 사용 기술**
 
 | 분류 | 기술 |
@@ -115,17 +101,19 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 > 아래 문서는 단계별 개선 **과정의 기록**입니다. 현재 최종 구조는 [알림 발생 흐름](docs/flow/flow.md)을 기준으로 합니다.
 
-1. [JdbcTemplate : 벌크 INSERT 최적화](docs/issues/issue1.md)
-2. [알림 생성 서버와 조회 서버의 분리 : 장애 전파 차단](docs/issues/issue2.md)
-3. [Thread Pool 기반 알림 생성 비동기 처리 : 응답 시간 단축](docs/issues/issue3.md)
-4. [Message Queue 도입 : 알림 데이터 보호](docs/issues/issue4-0.md)
-   - [[Querydsl] Cursor-based Pagination](docs/issues/issue4-1.md)
-5. [알림 테이블 파티셔닝 : 데이터 조회 및 삭제 쿼리 속도 향상](docs/issues/issue5-0.md)
-   - [[JPA] 복합 키와 @GeneratedValue를 함께 사용할 수 없는 제약](docs/issues/issue5-1.md)
-   - [[Spring Batch] 대량의 알림 데이터 이관](docs/issues/issue5-2.md)
-6. [알림 DB 샤딩 : 트래픽 분산](docs/issues/issue6-0.md)
-   - [[JPA] Snowflake ID 키 생성기 적용](docs/issues/issue6-1.md)
-   - [[JPA] 샤딩 적용 과정에서 발생한 알림 엔티티의 연관관계 문제](docs/issues/issue6-2.md)
+| # | 개선 | 성과                                                                 |
+| :---: | --- |--------------------------------------------------------------------|
+| 1 | [JdbcTemplate : 벌크 INSERT 최적화](docs/issues/issue1.md) | 알림 저장 `219,420ms → 8,700ms` (**-96%**)                             |
+| 2 | [알림 생성 서버와 조회 서버의 분리 : 장애 전파 차단](docs/issues/issue2.md) | 알림 조회 응답 `약 14s → 약 60ms`                                          |
+| 3 | [Thread Pool 기반 알림 생성 비동기 처리 : 응답 시간 단축](docs/issues/issue3.md) | 게시글 작성 응답 `8,700ms → 160ms` (**-98%**)                             |
+| 4 | [Message Queue 도입 : 알림 데이터 보호](docs/issues/issue4-0.md) | 게시글 작성 부하 테스트 TPS `94.6 → 255.1` (**+170%**)                       |
+| | ↳ [[Querydsl] Cursor-based Pagination](docs/issues/issue4-1.md) |                                                                    |
+| 5 | [알림 테이블 파티셔닝 : 데이터 조회 및 삭제 쿼리 속도 향상](docs/issues/issue5-0.md) | 알림 조회 `3,047ms → 16ms` / 알림 삭제 `22,469ms → 46ms` (**-99%**) |
+| | ↳ [[JPA] 복합 키와 @GeneratedValue를 함께 사용할 수 없는 제약](docs/issues/issue5-1.md) |                                                                    |
+| | ↳ [[Spring Batch] 대량의 알림 데이터 이관](docs/issues/issue5-2.md) |                                                                    |
+| 6 | [알림 DB 샤딩 : 트래픽 분산](docs/issues/issue6-0.md) | 기본 DB QPS `363.73 → 145.68` (**-60%**)        |
+| | ↳ [[JPA] Snowflake ID 키 생성기 적용](docs/issues/issue6-1.md) |                                                                    |
+| | ↳ [[JPA] 샤딩 적용 과정에서 발생한 알림 엔티티의 연관관계 문제](docs/issues/issue6-2.md) |                                                                    |
 
 <br>
 
