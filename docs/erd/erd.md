@@ -16,7 +16,7 @@
 **✅ DB 구성**
 
 | DB | 테이블 | 접근하는 서버 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | 기본 DB (`celfeed_social`) | `member`, `follow`, `post`, `likes`, `outbox_event` | `server-social` (읽기·쓰기)<br>`server-consumer` (게시글·팔로워 조회)<br>`server-notification` (알림 actor 닉네임 조회) |
 | 알림 DB (`celfeed_notification1`, `celfeed_notification2`) | `notification` | `server-consumer` (알림 저장)<br>`server-notification` (알림 조회·읽음·삭제)<br>`server-batch` (아카이브 이관) |
 
@@ -69,7 +69,7 @@ CREATE TABLE member (
 **✅ 사용하는 쿼리**
 
 | 기능 | 조건 | 인덱스 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | 로그인 | `email = ?` | `uk_member_email` |
 | 닉네임·이메일 중복 검사 | `nickname = ?` / `email = ?` | `uk_member_nickname` / `uk_member_email` |
 | 셀럽 검색 | `nickname LIKE '?%' AND role = 'CELEB' ORDER BY nickname` | `uk_member_nickname` |
@@ -122,7 +122,7 @@ ORDER BY from_id;
 **✅ 사용하는 쿼리**
 
 | 기능 | 조건 | 인덱스 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | 팔로우·언팔로우 시 존재 확인 | `from_id = ? AND to_id = ?` | `uk_follow_from_to` |
 | 팔로잉 목록 | `from_id = ?` | `uk_follow_from_to` |
 | 팔로워 목록 | `to_id = ?` | `idx_follow_to_from` |
@@ -158,7 +158,7 @@ CREATE TABLE post (
 **✅ 사용하는 쿼리**
 
 | 기능 | 조건 | 인덱스 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | 회원의 게시글 목록 | `member_id = ? AND is_deleted = 'N' ORDER BY created_at DESC` | `idx_post_member_deleted_created` |
 | 게시글 단건·상세 | `id = ? AND is_deleted = 'N'` | PK |
 | 상세의 좋아요 수·좋아요 여부 | `likes.post_id = ?` | `uk_likes_post_member` (`likes` 테이블) |
@@ -223,7 +223,7 @@ CREATE TABLE outbox_event (
 **[2]** `aggregate_id`는 이벤트 타입에 따라 가리키는 테이블이 다릅니다.
 
 | `event_type` | `aggregate_id` | `partition_key` |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `WRITE_POST` | `post.id` | `postId` |
 | `LIKE_POST` | `likes.id` | `postId:actorId` |
 | `FOLLOW_MEMBER` | `follow.id` | `toId:fromId` |
@@ -312,7 +312,7 @@ PARTITION BY RANGE (TO_DAYS(created_at)) (  -- [9]
 **[4]** `target_id`는 알림 종류(`type`)에 따라 다른 대상을 가리킵니다. 대상이 여러 테이블이고 DB도 다르므로 FK가 없습니다.
 
 | `type` | `target_id` |
-| :--- | :--- |
+| --- | --- |
 | `WRITE_POST` | 작성된 게시글 id |
 | `LIKE_POST` | 좋아요가 눌린 게시글 id |
 | `FOLLOW_MEMBER` | 팔로우 id |
@@ -350,7 +350,7 @@ LIMIT ? OFFSET ?;
 **✅ 사용하는 쿼리**
 
 | 기능 | 조건 | 인덱스 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | 알림 목록 | `receiver_id = ? AND created_at 범위 ORDER BY created_at DESC` | `idx_notification_receiver_created` + 파티션 프루닝 |
 | 알림 읽음·삭제 | `id = ?` | PK의 첫 컬럼 (`created_at` 조건이 없어 프루닝 없이 파티션마다 PK로 찾음) |
 | Fan-out 저장 결과 조회 | `event_id = ? AND receiver_id IN (...)` | `uk_notification_event_receiver` |
@@ -385,7 +385,7 @@ LIMIT ? OFFSET ?;
 - 알림 DB를 하나 더 추가해 `mod`를 `2` → `3`으로 바꾸면, `receiver_id % 2`와 `receiver_id % 3`이 같은 회원만 샤드가 유지됩니다.
 
 | `receiver_id` | 1 | 2 | 3 | 4 | 5 | 6 |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `% 2` (현재) | 1 | 0 | 1 | 0 | 1 | 0 |
 | `% 3` (증설 후) | 1 | 2 | 0 | 1 | 2 | 0 |
 | 이동 여부 | 유지 | **이동** | **이동** | **이동** | **이동** | 유지 |

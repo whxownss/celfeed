@@ -17,7 +17,7 @@
 **✅ 알림 이벤트 종류**
 
 | 이벤트 | 발생 지점 | 알림 수신자 | 토픽 |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | 게시글 작성 | `PostService.write()` | 작성자의 팔로워 전체 (Fan-out) | `write-post` → `write-post-fanout` |
 | 게시글 좋아요 | `PostService.likePost()` | 게시글 작성자 (본인 글 제외) | `like-post` |
 | 팔로우 | `FollowService.followMember()` | 팔로우 대상 회원 | `follow-member` |
@@ -46,7 +46,7 @@
 <br>
 
 | Kafka 특성 | 현재 설계에서 쓰이는 곳 |
-| :--- | :--- |
+| --- | --- |
 | 디스크 기반 메시지 영속성 | Consumer가 다운돼도 메시지는 브로커에 남아 있고, 재기동 후 마지막으로 커밋한 offset부터 다시 처리합니다. |
 | 보존 기간(retention) | 소비된 메시지도 일정 기간(일반 토픽 3일, DLT 7일) 보관되므로, offset을 되돌려 재처리할 수 있습니다. |
 | 파티션 + Consumer Group | 파티션 수만큼 Consumer를 병렬로 띄워 Fan-out 알림 생성을 분산 처리합니다. |
@@ -108,7 +108,7 @@ sequenceDiagram
 **✅ 토픽 구성**
 
 | 토픽 | 파티션 | 파티션 키 | Consumer Group (concurrency) | DLT |
-| :--- | ---: | :--- | :--- | :--- |
+| --- | ---: | --- | --- | --- |
 | `write-post` | 1 | `postId` | `write-post` (1) | `write-post.DLT` |
 | `write-post-fanout` | 3 | `eventId:startFollowerId` | `write-post-fanout` (3) | `write-post-fanout.DLT` |
 | `like-post` | 3 | `postId:actorId` | `like-post` (3) | `like-post.DLT` |
@@ -229,7 +229,7 @@ public class OutboxEventRecorder {
 > 아웃박스에 저장된 이벤트를 Kafka로 옮기는 역할입니다. 두 가지 경로로 발행합니다.
 
 | 경로 | 트리거 | 역할 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | 즉시 발행 | 트랜잭션 커밋 직후 (`AFTER_COMMIT` + `@Async`) | 정상 상황에서 지연 없이 발행 |
 | Relay Fallback | 3초마다 폴링 (`@Scheduled`) | 즉시 발행이 실패했거나 누락된 PENDING 이벤트를 다시 발행 |
 
@@ -318,7 +318,7 @@ public void relayFallback() {
 > Relay는 분류된 예외에 따라 처리 방식을 다르게 가져갑니다.
 
 | 예외 | 원인 예시 | 처리 | retry_count |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | `ProducerTimeoutException`<br>`ProducerInterruptedException` | 브로커 다운, 메타데이터 조회 실패, 전송 타임아웃, 종료 중 스레드 인터럽트 | **ABORT** : 상태를 바꾸지 않고 배치 중단 | 증가 안 함 |
 | `ProducerNonRetriableException` | 알 수 없는 `eventType`, `RecordTooLargeException` 등 | 즉시 **FAILED** | - |
 | `ProducerRetriableException`<br>분류되지 않은 예외 | 리더 변경 중 오류 등 일시 장애 | 백오프 후 재시도, 5번째 실패 시 **FAILED** | +1 |
@@ -378,7 +378,7 @@ LIMIT 5000
 <br>
 
 | 토픽 | 파티션 키 | 선택 이유 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `write-post` | `postId` | 게시글 1건당 이벤트 1건입니다. 현재 파티션은 1개지만, 파티션을 늘려도 같은 게시글의 이벤트 순서가 유지되도록 게시글 단위 키를 사용했습니다. |
 | `like-post` | `postId:actorId` | 셀럽의 인기 게시글에는 좋아요가 몰립니다. `postId`만 쓰면 한 게시글의 좋아요가 전부 한 파티션에 쌓이므로, 누른 사람(`actorId`)까지 키에 포함해 분산했습니다. |
 | `follow-member` | `toId:fromId` | 셀럽(`toId`)에게 팔로우가 몰립니다. 대상 회원만 키로 쓰면 핫 파티션이 생기므로 팔로우한 회원(`fromId`)까지 포함했습니다. |
@@ -402,7 +402,7 @@ LIMIT 5000
 **✅ 중복 메시지가 생기는 지점**
 
 | 위치 | 상황 |
-| :--- | :--- |
+| --- | --- |
 | Outbox Relay | Kafka 전송은 성공했지만 `PUBLISHED`로 바꾸기 전에 서버가 죽으면, Fallback이 같은 이벤트를 다시 발행합니다. |
 | Outbox Relay | 즉시 발행 스레드와 Fallback이 같은 PENDING 이벤트를 거의 동시에 읽으면 둘 다 전송할 수 있습니다. |
 | Producer | 멱등성 Producer는 **한 Producer 세션(PID) 안의 재시도**만 중복 제거합니다. 서버 재기동 후의 재전송은 막지 못합니다. |
@@ -430,7 +430,7 @@ LIMIT 5000
 **✅ 후보 비교**
 
 | 후보 | 판단 |
-| :--- | :--- |
+| --- | --- |
 | topic-partition-offset | ❌ 아웃박스에서 재발행한 메시지는 새 offset을 받으므로, 같은 이벤트를 다른 메시지로 판단합니다. |
 | 비즈니스 ID (`postId`, `likeId` 등) | ❌ 한 엔티티에서 여러 종류의 이벤트가 생길 수 있어(예: 게시글 수정 이벤트 추가 시) "같은 엔티티"와 "같은 이벤트"가 구분되지 않습니다. |
 | **`eventId` (UUID)** | ✅ 이벤트 객체를 만들 때 한 번 발급하고 아웃박스에 `UNIQUE`로 저장합니다. 재발행할 때도 저장된 payload를 그대로 보내므로 값이 바뀌지 않습니다. |
@@ -440,7 +440,7 @@ LIMIT 5000
 **✅ 단계별 멱등키**
 
 | 단계 | 멱등키 | 이유 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | Redis 완료 마크 / 락 | `{eventType}:{eventId}` | `write-post`와 `write-post-fanout`이 같은 `eventId`를 공유하므로, 이벤트 타입으로 네임스페이스를 나눴습니다. |
 | `write-post-fanout` | `{eventId}:{start}-{end}` | 게시글 이벤트 1건이 여러 팔로워 구간 메시지로 나뉘므로, **구간 하나가 독립된 작업 단위**입니다. |
 | 알림 DB | `(event_id, receiver_id)` 유니크 키 | 최종 결과 기준으로 **"한 이벤트로 한 수신자에게 가는 알림은 1건"** 입니다. |
@@ -596,7 +596,7 @@ private void handle(WritePostFanoutEvent event) {
 > Consumer의 멱등 처리에서 Redis를 **처리 완료 마크**와 **처리 중 락** 두 가지 용도로 사용합니다.
 
 | 용도 | 키 | 명령 | TTL |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | 처리 완료 마크 | `idempotency:done:{eventType}:{eventId}` | `SET key "1" EX` | 24시간 |
 | 처리 중 락 | `idempotency:lock:{eventType}:{eventId}` | `SET key token NX EX` | 20초 |
 | 락 해제 | - | Lua 스크립트로 `GET == token`일 때만 `DEL` | - |
@@ -701,7 +701,7 @@ private void send(Notification notification, String actorNickname) {
 **✅ 전송을 트랜잭션 안에서 하면 생기는 문제**
 
 | 문제 | 설명 |
-| :--- | :--- |
+| --- | --- |
 | 유령 알림 | 전송한 뒤 커밋이 실패하면, 사용자는 **DB에 없는 알림**을 받습니다. |
 | 중복 전송 | 전송 실패로 트랜잭션이 롤백되면 메시지가 재시도되고, Fan-out의 경우 **이미 전송된 다른 수신자들에게 다시 전송**됩니다. |
 | 커넥션 점유 | 푸시 같은 외부 I/O가 느려지면, 그동안 샤드 DB 커넥션과 트랜잭션을 붙잡고 있어 커넥션 풀이 고갈됩니다. |
@@ -757,7 +757,7 @@ private BackOff retryBackOff() {
 **✅ 예외 분류**
 
 | 구분 | 예외 | 예시 | 처리 |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | 재시도 불가 | `NonRetryableConsumerException` | JSON 역직렬화 실패, 필수 값 누락, 유니크 키 외 제약 위반 | 즉시 DLT |
 | 재시도 가능 | `RetryableConsumerException` | 다른 Consumer가 락을 보유 중 | 백오프 재시도 → DLT |
 | 재시도 가능 | 그 외 예외 | DB 커넥션 실패 등 일시 장애 | 백오프 재시도 → DLT |
@@ -794,7 +794,7 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 **✅ Producer 측 (server-social)**
 
 | 상황 | 동작 | 결과 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | 비즈니스 커밋 직후, 즉시 발행 전에 서버 다운 | 아웃박스가 PENDING으로 남음 | 재기동한 인스턴스(또는 다른 인스턴스)의 Fallback이 발행 ✅ |
 | Kafka 브로커 다운 | 전송 타임아웃 → ABORT, `retry_count` 유지 | API는 정상 응답. 브로커 복구 후 Fallback이 생성 순서대로 발행 ✅ |
 | 이벤트 폭주로 비동기 스레드 풀 포화 | `RejectedExecutionHandler`가 로그만 남기고 작업을 버림 | Fallback이 최대 3초 지연으로 발행 ✅ |
@@ -809,7 +809,7 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 **✅ Consumer 측 (server-consumer)**
 
 | 상황 | 동작 | 결과                                                     |
-| :--- | :--- |:-------------------------------------------------------|
+| --- | --- |-------------------------------------------------------|
 | 완료 마크까지 찍은 뒤 offset 커밋 전에 Consumer 다운 | 재기동 후 같은 메시지 재수신 | Redis 완료 마크로 skip ✅                                    |
 | 알림 저장 후 완료 마크 전에 Consumer 다운 | 재기동 후 같은 메시지 재수신, 완료 마크 없음 | DB 유니크 키에 의존                        |
 | 리밸런싱으로 두 Consumer가 같은 메시지를 동시 처리 | Redis 락으로 한쪽만 처리, 다른 쪽은 재시도 | 재시도 시 완료 마크로 skip ✅                                    |
@@ -827,7 +827,7 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 **✅ Producer (server-social → `write-post`, `like-post`, `follow-member`)**
 
 | 설정 | 값 | 근거 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `acks` | `all` | ISR 전체가 저장해야 성공으로 판단합니다. 리더 장애 시 유실을 막습니다. |
 | `enable.idempotence` | `true` | Producer 내부 재시도로 인한 중복 저장을 막고 파티션 내 순서를 보장합니다. |
 | `max.in.flight.requests.per.connection` | `5` | 멱등성 Producer가 순서를 보장할 수 있는 최대값입니다. (브로커가 최근 5개 배치의 시퀀스를 기억) |
@@ -845,7 +845,7 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 **✅ Producer (server-consumer → `write-post-fanout`)**
 
 | 설정 | 값 | 근거 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `transactionIdPrefix` | `tx-` | 트랜잭션 Producer를 활성화해 Fan-out 발행과 offset 커밋을 원자적으로 처리합니다. |
 | `max.block.ms` / `request.timeout.ms` / `delivery.timeout.ms` | `3000` / `5000` / `10000` | 사용자 요청이나 DB 락과 무관한 Consumer 내부 작업이라 server-social보다 여유 있게 두었습니다. |
 
@@ -854,7 +854,7 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 **✅ Outbox**
 
 | 설정 | 값 | 근거 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `app.outbox.async.core-pool-size` | `5` | 평상시 즉시 발행 처리 스레드 수입니다. |
 | `app.outbox.async.max-pool-size` | `10` | 즉시 발행 스레드는 Kafka 응답을 기다리는 동안 DB 커넥션을 잡고 있습니다. 커넥션 풀(30)의 1/3 이내로 제한해 API 요청용 커넥션을 남겼습니다. |
 | `app.outbox.async.queue-capacity` | `500` | 순간적인 이벤트 폭주를 흡수합니다. 넘치는 작업은 버려도 Fallback이 처리하므로 유실되지 않습니다. |
@@ -873,7 +873,7 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 **✅ Topic**
 
 | 설정 | 값 | 근거 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `write-post` 파티션 | `1` | 이 단계는 팔로워 경계값만 계산하는 가벼운 작업이라 Consumer 1개로 충분합니다. 무거운 작업은 Fan-out 토픽으로 넘깁니다. |
 | `write-post-fanout` 파티션 | `3` | 샤드별 bulk INSERT라는 무거운 작업을 3개 Consumer로 병렬 처리합니다. |
 | `like-post` 파티션 | `3` | 인기 게시글에 좋아요가 몰리는 상황을 고려해 병렬도를 높였습니다. |
@@ -889,7 +889,7 @@ factory.setAfterRollbackProcessor(afterRollbackProcessor);
 **✅ Consumer**
 
 | 설정 | 값 | 근거 |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | `enable.auto.commit` | `false` | 처리를 마친 뒤에만 offset을 커밋합니다. |
 | `AckMode` | `MANUAL_IMMEDIATE` | `ack()` 호출 즉시 커밋해, 처리 완료와 커밋 사이의 간격(중복 재처리 범위)을 줄입니다. |
 | `auto.offset.reset` | `earliest` | 새 Consumer Group이 시작될 때 기존 메시지부터 읽어 유실을 막습니다. |

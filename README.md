@@ -15,7 +15,7 @@
 **✅ 핵심 성과**
 
 | 개선 | Before | After | 상세 |
-| :--- | --- | --- | --- |
+| --- | --- | --- | --- |
 | 알림 10만 건 저장 (JdbcTemplate `batchUpdate`) | 219,420ms | 8,700ms (**-96%**) | [issue1](docs/issues/issue1.md) |
 | 알림 생성 부하 중 알림 조회 (생성·조회 서버 분리) | 약 14s | 약 60ms | [issue2](docs/issues/issue2.md) |
 | 게시글 작성 응답 시간 (알림 생성 비동기 처리) | 8,700ms | 160ms (**-98%**) | [issue3](docs/issues/issue3.md) |
@@ -29,7 +29,7 @@
 **✅ 사용 기술**
 
 | 분류 | 기술 |
-| :--- | :--- |
+| --- | --- |
 | Backend | `Java 21` / `Spring Boot 4.0.1` / `Spring Data JPA` / `Querydsl` / `Spring Batch` / `Gradle 9.2.1` |
 | Database | `MySQL 8.4` (기본 DB, 알림 DB 샤드 2개, 아카이브 DB) |
 | Messaging / Cache | `Apache Kafka 4.4` / `Redis 7.4` |
@@ -51,14 +51,14 @@ docker compose up --build
 docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --build
 ```
 
-| 서비스 | 주소                      | 비고                                             |
-| :--- |:------------------------|:-----------------------------------------------|
-| API (Nginx) | `http://localhost:80`    | 경로에 따라 기본 서버(`:8080`) / 알림 조회 서버(`:8081`)로 라우팅 |
-| Kafka UI | `http://localhost:8085` |                                                |
-| Redis Insight | `http://localhost:5540` |                                                |
-| Prometheus | `http://localhost:9090` | 모니터링 구성 실행 시                                   |
-| Grafana | `http://localhost:3000` | 모니터링 구성 실행 시                                   |
-| nGrinder | `http://localhost:9000` | 모니터링 구성 실행 시                                   |
+| 서비스 | 주소                      | 비고                                            |
+| --- |-------------------------|-----------------------------------------------|
+| API (Nginx) | `http://localhost:80`   | 경로에 따라 기본 서버(`:8080`) / 알림 조회 서버(`:8081`)로 라우팅 |
+| Kafka UI | `http://localhost:8085` |                                               |
+| Redis Insight | `http://localhost:5540` |                                               |
+| Prometheus | `http://localhost:9090` | 모니터링 구성 실행 시                                  |
+| Grafana | `http://localhost:3000` | 모니터링 구성 실행 시                                  |
+| nGrinder | `http://localhost:9000` | 모니터링 구성 실행 시                                  |
 
 <br>
 
@@ -66,17 +66,17 @@ docker compose -f docker-compose.yaml -f docker-compose-monitoring.yaml up --bui
 
 **✅ 멀티 모듈**
 
-| 모듈명 | 설명 | 상세 설명                                              |
-| --- | :--- |:---------------------------------------------------|
-| `server-social`| 기본 API 서버 (Producer) | 기본(회원, 게시글, 팔로우 등) SNS 기능 / 이벤트 발행 / `port:8080`   |
-| `server-notification` | 알림 조회 API 서버 | 알림 조회 전용 / 생성 서버와 분리해서 부하 및 장애 차단 / `port:8081`    |
+| 모듈명 | 설명 | 상세 설명                                             |
+| --- | --- |---------------------------------------------------|
+| `server-social`| 기본 API 서버 (Producer) | 기본(회원, 게시글, 팔로우 등) SNS 기능 / 이벤트 발행 / `port:8080`  |
+| `server-notification` | 알림 조회 API 서버 | 알림 조회 전용 / 생성 서버와 분리해서 부하 및 장애 차단 / `port:8081`   |
 | `server-consumer`| 알림 생성 서버 (Consumer) | `server-social`에서 발행한 이벤트(게시글 작성, 팔로우 등)를 받아 알림 생성 |
-| `server-batch`| 배치 서버 | 사용자에게 노출되지 않는 알림 데이터를 아카이브 DB에 이관                  |
-| `common-web` | 웹 계층 공통 처리 | 인터셉터 기반 로그인 체크, 전역 예외 처리, 공통 응답 포맷 등               |
-| `common-event` | 이벤트 메시지 공통 정의 | 서버끼리 `Kafka`로 주고받는 이벤트 메시지와 토픽 정의                  |
-| `domain-social` | 기본 도메인 | 기본(회원, 게시글, 좋아요 등) DB의 엔티티와 리포지토리 정의               |
-| `domain-notification` | 알림 도메인 | 알림 DB의 엔티티와 리포지토리 정의                               |
-| `infra-sharding`| DB 샤딩 설정 | 샤딩 처리된 알림 DB를 위한 샤딩 관련 코드                          |
+| `server-batch`| 배치 서버 | 사용자에게 노출되지 않는 알림 데이터를 아카이브 DB에 이관                 |
+| `common-web` | 웹 계층 공통 처리 | 인터셉터 기반 로그인 체크, 전역 예외 처리, 공통 응답 포맷 등              |
+| `common-event` | 이벤트 메시지 공통 정의 | 서버끼리 `Kafka`로 주고받는 이벤트 메시지와 토픽 정의                 |
+| `domain-social` | 기본 도메인 | 기본(회원, 게시글, 좋아요 등) DB의 엔티티와 리포지토리 정의              |
+| `domain-notification` | 알림 도메인 | 알림 DB의 엔티티와 리포지토리 정의                              |
+| `infra-sharding`| DB 샤딩 설정 | 샤딩 처리된 알림 DB를 위한 샤딩 관련 코드                         |
 
 <br>
 
